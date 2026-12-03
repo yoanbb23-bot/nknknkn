@@ -157,8 +157,17 @@ fun App() {
 
     BackHandler(enabled = screen != "home") { screen = "home" }
 
+    Box(Modifier.fillMaxSize().background(Black)) {
+    // Fondo de la app: se dibuja detrás de todo, no recibe toques
+    Image(
+        painter = painterResource(R.drawable.fondo),
+        contentDescription = null,
+        modifier = Modifier.matchParentSize(),
+        contentScale = ContentScale.Crop
+    )
+
     Scaffold(
-        containerColor = Black,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -178,7 +187,6 @@ fun App() {
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(Black)
         ) {
             when (screen) {
                 "home" -> HomeScreen { screen = it }
@@ -189,6 +197,7 @@ fun App() {
                 }
             }
         }
+    }
     }
 }
 
@@ -240,12 +249,8 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text("SÍGUENOS", color = Gold, fontSize = 14.sp, letterSpacing = 4.sp)
                 Spacer(Modifier.height(10.dp))
-                SocialButton("Instagram · @parkbellaestudio") {
+                SocialButton("Instagram · @parkbellaestudios") {
                     openUrl(context, INSTAGRAM_ESTUDIO_URL)
-                }
-                Spacer(Modifier.height(8.dp))
-                SocialButton("Instagram · @yoanjesusb") {
-                    openUrl(context, INSTAGRAM_PERSONAL_URL)
                 }
                 Spacer(Modifier.height(8.dp))
                 SocialButton("Facebook · Obdulia Carratalá") {
@@ -262,6 +267,7 @@ fun SocialButton(text: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
+            .background(CardColor)
             .border(1.dp, Gold, RoundedCornerShape(12.dp))
             .clickable { onClick() }
             .padding(vertical = 14.dp),
