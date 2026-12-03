@@ -65,9 +65,8 @@ const val WHATSAPP_NUMBER = "5353425590"
 
 // Redes sociales. Para Facebook, lo ideal es pegar el enlace exacto
 // del perfil o página (ábrelo en Facebook > Compartir > Copiar enlace).
-const val FACEBOOK_URL = "https://www.facebook.com/search/top?q=obdulia%20carratala"
-const val INSTAGRAM_ESTUDIO_URL = "https://www.instagram.com/parkbellaestudio"
-const val INSTAGRAM_PERSONAL_URL = "https://www.instagram.com/yoanjesusb"
+const val FACEBOOK_URL = "https://www.facebook.com/share/1E8XYgFmrc/"
+const val INSTAGRAM_ESTUDIO_URL = "https://www.instagram.com/parkbellaestudios"
 
 // Cuántas fotos muestra cada galería (fotos 1 hasta este número).
 const val PHOTO_COUNT = 8
