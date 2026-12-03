@@ -1,5 +1,7 @@
 name: Compilar APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,3 +16,10 @@ jobs:
         with:
           name: ParkBellaEstudio-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar APK en Releases
+        if: github.ref == 'refs/heads/version-plus'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ParkBellaPlus.apk
+          gh release create "plus-${{ github.run_number }}" ParkBellaPlus.apk --target "$GITHUB_SHA" --title "Park Bella Plus" --notes "APK de Park Bella Plus" --latest
