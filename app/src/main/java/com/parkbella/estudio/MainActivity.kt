@@ -169,7 +169,7 @@ fun App() {
     Scaffold(
         containerColor = Color.Transparent,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (screen != "camera" && screen != "notes" && screen != "codes") ExtendedFloatingActionButton(
                 onClick = {
                     openWhatsApp(
                         context,
@@ -191,6 +191,9 @@ fun App() {
             when (screen) {
                 "home" -> HomeScreen { screen = it }
                 "packages" -> PackagesScreen { screen = "home" }
+                "camera" -> CameraScreen { screen = "home" }
+                "notes" -> NotesScreen { screen = "home" }
+                "codes" -> CodesScreen { screen = "home" }
                 else -> {
                     val g = galleries.first { it.key == screen }
                     GalleryScreen(g) { screen = "home" }
@@ -239,6 +242,15 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
         }
         item {
             MenuCard("Paquetes y Precios", "Encuentra el paquete ideal") { onNavigate("packages") }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) { MenuCard("Hacer fotos", "Filtros de belleza") { onNavigate("camera") } }
+                Box(Modifier.weight(1f)) { MenuCard("Mis notas", "Sobre tu paquete") { onNavigate("notes") } }
+            }
+        }
+        item {
+            MenuCard("Códigos de Cuba", "Saldo, *99, planes y más") { onNavigate("codes") }
         }
         item {
             val context = LocalContext.current
