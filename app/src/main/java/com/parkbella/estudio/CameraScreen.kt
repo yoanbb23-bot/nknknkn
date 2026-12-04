@@ -41,6 +41,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -96,17 +98,18 @@ fun CameraScreen(onBack: () -> Unit) {
         when {
             taken != null -> FilterEditor(taken) { photo = null }
             else -> {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppButton("Foto", Modifier.weight(1f), !video) { video = false }
-                    AppButton("Video", Modifier.weight(1f), video) { video = true }
-                    AppButton("Galería", Modifier.weight(1f), false) {
-                        pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }
-                }
                 if (!granted) AppButton("Permitir usar la cámara", Modifier.fillMaxWidth().padding(20.dp)) {
                     askCamera.launch(Manifest.permission.CAMERA)
                 }
-                else key(video) { LiveCamera(video) { photo = it } }
+                else key(video) {
+                    LiveCamera(
+                        video,
+                        onMode = { video = it },
+                        onGallery = {
+                            pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    ) { photo = it }
+                }
             }
         }
     }
@@ -165,7 +168,12 @@ private fun bind(
 }
 
 @Composable
-private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
+private fun LiveCamera(
+    videoMode: Boolean,
+    onMode: (Boolean) -> Unit,
+    onGallery: () -> Unit,
+    onPhoto: (Bitmap) -> Unit
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -180,7 +188,8 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
     var grid by remember { mutableStateOf(false) }
     var timer by remember { mutableStateOf(0) }
     var countdown by remember { mutableStateOf(0) }
-    var zoom by remember { mutableStateOf(0f) }
+    var zoom by remember { mutableStateOf(1f) }
+    var blink by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf<Recording?>(null) }
     var seconds by remember { mutableStateOf(0L) }
@@ -198,7 +207,7 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
         try {
             val s = bind(p, owner, view, front, videoMode, want4k, want60)
             session = s
-            zoom = 0f
+            zoom = 1f
             status = s.info
         } catch (e: Exception) {
             session = null
@@ -255,6 +264,8 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
                     delay(1000)
                 }
                 countdown = 0
+                blink = true
+                launch { delay(90); blink = false }
                 image.targetRotation = view.display?.rotation ?: Surface.ROTATION_0
                 image.flashMode = if (flash && !hdr) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                 val result = if (hdr) takeHdr(context, s.camera, image, front) { status = it }
@@ -274,6 +285,28 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
 
     val idle = !busy && recording == null
     Column(Modifier.fillMaxSize()) {
+        // Barra superior
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            if (videoMode) {
+                TopToggle("LUZ", flash) {
+                    flash = !flash
+                    session?.camera?.cameraControl?.enableTorch(flash)
+                }
+                TopToggle("4K", want4k, idle) { want4k = !want4k }
+                TopToggle("60 FPS", want60, idle) { want60 = !want60 }
+            } else {
+                TopToggle("FLASH", flash, idle && !hdr) { flash = !flash }
+                TopToggle("HDR", hdr, idle) { hdr = !hdr }
+                TopToggle(if (timer == 0) "RELOJ" else "$timer SEG", timer > 0, idle) {
+                    timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
+                }
+            }
+            TopToggle("GUÍAS", grid) { grid = !grid }
+        }
+        // Visor
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
             if (grid) Canvas(Modifier.fillMaxSize()) {
@@ -283,53 +316,60 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
                     drawLine(line, Offset(0f, size.height * i / 3), Offset(size.width, size.height * i / 3), 2f)
                 }
             }
+            if (blink) Box(Modifier.fillMaxSize().background(Color.Black))
             if (countdown > 0) Text("$countdown", color = Color.White, fontSize = 96.sp)
             if (recording != null) Text(
                 "● %02d:%02d".format(seconds / 60, seconds % 60),
-                color = Color.Red, fontSize = 22.sp,
+                color = Color.White, fontSize = 18.sp,
                 modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
+                    .background(Color(0xFFFF3B30), Corner).padding(horizontal = 10.dp, vertical = 2.dp)
             )
-        }
-        if (status.isNotEmpty()) Text(status, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Zoom", color = Color.White)
-            Slider(value = zoom, onValueChange = {
-                zoom = it
-                session?.camera?.cameraControl?.setLinearZoom(it)
-            }, modifier = Modifier.padding(start = 12.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val cell = Modifier.weight(1f)
-            if (videoMode) {
-                AppButton("4K", cell, want4k, idle) { want4k = !want4k }
-                AppButton("60 fps", cell, want60, idle) { want60 = !want60 }
-                AppButton("Luz", cell, flash) {
-                    flash = !flash
-                    session?.camera?.cameraControl?.enableTorch(flash)
-                }
-            } else {
-                AppButton("HDR", cell, hdr, idle) { hdr = !hdr }
-                AppButton("Flash", cell, flash, idle && !hdr) { flash = !flash }
-                AppButton(if (timer == 0) "Reloj" else "$timer seg", cell, timer > 0, idle) {
-                    timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
-                }
-            }
-            AppButton("Guías", cell, grid) { grid = !grid }
-        }
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppButton("Girar cámara", Modifier.weight(1f), false, idle) { front = !front; flash = false }
-            if (videoMode) AppButton(
-                if (recording == null) "Grabar" else "Detener", Modifier.weight(1f), enabled = session?.video != null
+            // Botones de zoom sobre el visor
+            val camera = session?.camera
+            val limits = camera?.cameraInfo?.zoomState?.value
+            if (camera != null && limits != null) Row(
+                Modifier.align(Alignment.BottomCenter).padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val current = recording
-                if (current != null) current.stop() else record()
+                val steps = listOf(limits.minZoomRatio, 1f, 2f, 5f)
+                    .filter { it >= limits.minZoomRatio && it <= limits.maxZoomRatio }
+                    .distinct()
+                steps.forEach { z ->
+                    val label = if (z < 1f) "%.1f".format(z) else "${z.toInt()}"
+                    ZoomDot(if (zoom == z) "${label}x" else label, zoom == z) {
+                        zoom = z
+                        camera.cameraControl.setZoomRatio(z)
+                    }
+                }
             }
-            else AppButton(
-                if (busy) "Espera..." else "Tomar foto", Modifier.weight(1f), enabled = !busy && session?.image != null
-            ) { shoot() }
+        }
+        if (status.isNotEmpty()) Text(
+            status, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        // Modos
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
+            ModeLabel("VIDEO", videoMode, idle) { if (!videoMode) onMode(true) }
+            ModeLabel("FOTO", !videoMode, idle) { if (videoMode) onMode(false) }
+        }
+        // Galería, disparador y girar cámara
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GalleryButton(idle) { onGallery() }
+            Shutter(
+                videoMode, recording != null,
+                enabled = if (videoMode) session?.video != null else !busy && session?.image != null
+            ) {
+                if (!videoMode) shoot()
+                else {
+                    val current = recording
+                    if (current != null) current.stop() else record()
+                }
+            }
+            FlipButton(idle) { front = !front; flash = false }
         }
     }
 }
