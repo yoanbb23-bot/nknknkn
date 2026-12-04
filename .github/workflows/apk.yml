@@ -17,9 +17,9 @@ jobs:
           name: ParkBellaEstudio-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publicar APK en Releases
-        if: github.ref == 'refs/heads/version-plus'
+        if: github.ref == 'refs/heads/camara-pro'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ParkBellaPlus.apk
-          gh release create "plus-${{ github.run_number }}" ParkBellaPlus.apk --target "$GITHUB_SHA" --title "Park Bella Plus" --notes "APK de Park Bella Plus" --latest
+          cp app/build/outputs/apk/debug/app-debug.apk ParkBellaPro.apk
+          gh release create "pro-${{ github.run_number }}" ParkBellaPro.apk --target "$GITHUB_SHA" --title "Park Bella Pro" --notes "APK de Park Bella Pro" --latest

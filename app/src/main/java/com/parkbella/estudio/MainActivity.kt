@@ -245,7 +245,7 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f)) { MenuCard("Hacer fotos", "Filtros de belleza") { onNavigate("camera") } }
+                Box(Modifier.weight(1f)) { MenuCard("Cámara Pro", "Belleza, HDR y video") { onNavigate("camera") } }
                 Box(Modifier.weight(1f)) { MenuCard("Mis notas", "Sobre tu paquete") { onNavigate("notes") } }
             }
         }
