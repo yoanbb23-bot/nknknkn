@@ -2,6 +2,7 @@ package com.parkbella.estudio
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -44,9 +45,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -97,27 +96,20 @@ fun CameraScreen(onBack: () -> Unit) {
         when {
             taken != null -> FilterEditor(taken) { photo = null }
             else -> {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Chip("Foto", !video) { video = false }
-                    Chip("Video", video) { video = true }
-                    Chip("Galería", false) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton("Foto", Modifier.weight(1f), !video) { video = false }
+                    AppButton("Video", Modifier.weight(1f), video) { video = true }
+                    AppButton("Galería", Modifier.weight(1f), false) {
                         pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
                 }
-                if (!granted) Button(
-                    onClick = { askCamera.launch(Manifest.permission.CAMERA) },
-                    modifier = Modifier.padding(20.dp)
-                ) { Text("Permitir usar la cámara") }
+                if (!granted) AppButton("Permitir usar la cámara", Modifier.fillMaxWidth().padding(20.dp)) {
+                    askCamera.launch(Manifest.permission.CAMERA)
+                }
                 else key(video) { LiveCamera(video) { photo = it } }
             }
         }
     }
-}
-
-@Composable
-private fun Chip(text: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    if (selected) Button(onClick = onClick, enabled = enabled) { Text(text) }
-    else OutlinedButton(onClick = onClick, enabled = enabled) { Text(text) }
 }
 
 private class Session(
@@ -266,7 +258,7 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
                 image.targetRotation = view.display?.rotation ?: Surface.ROTATION_0
                 image.flashMode = if (flash && !hdr) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                 val result = if (hdr) takeHdr(context, s.camera, image, front) { status = it }
-                else takePhoto(context, image, front, 2560)
+                else takePhoto(context, image, front, photoSide(context))
                 status = ""
                 onPhoto(result)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -307,34 +299,37 @@ private fun LiveCamera(videoMode: Boolean, onPhoto: (Bitmap) -> Unit) {
             }, modifier = Modifier.padding(start = 12.dp))
         }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val cell = Modifier.weight(1f)
             if (videoMode) {
-                Chip("4K", want4k, idle) { want4k = !want4k }
-                Chip("60 fps", want60, idle) { want60 = !want60 }
-                Chip("Luz", flash) {
+                AppButton("4K", cell, want4k, idle) { want4k = !want4k }
+                AppButton("60 fps", cell, want60, idle) { want60 = !want60 }
+                AppButton("Luz", cell, flash) {
                     flash = !flash
                     session?.camera?.cameraControl?.enableTorch(flash)
                 }
             } else {
-                Chip("HDR", hdr, idle) { hdr = !hdr }
-                Chip("Flash", flash, idle && !hdr) { flash = !flash }
-                Chip(if (timer == 0) "Reloj" else "Reloj $timer s", timer > 0, idle) {
+                AppButton("HDR", cell, hdr, idle) { hdr = !hdr }
+                AppButton("Flash", cell, flash, idle && !hdr) { flash = !flash }
+                AppButton(if (timer == 0) "Reloj" else "$timer seg", cell, timer > 0, idle) {
                     timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
                 }
             }
-            Chip("Cuadrícula", grid) { grid = !grid }
+            AppButton("Guías", cell, grid) { grid = !grid }
         }
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            OutlinedButton(onClick = { front = !front; flash = false }, enabled = idle) { Text("Girar cámara") }
-            if (videoMode) Button(enabled = session?.video != null, onClick = {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton("Girar cámara", Modifier.weight(1f), false, idle) { front = !front; flash = false }
+            if (videoMode) AppButton(
+                if (recording == null) "Grabar" else "Detener", Modifier.weight(1f), enabled = session?.video != null
+            ) {
                 val current = recording
                 if (current != null) current.stop() else record()
-            }) { Text(if (recording == null) "Grabar" else "Detener") }
-            else Button(enabled = !busy && session?.image != null, onClick = { shoot() }) {
-                Text(if (busy) "Espera..." else "Tomar foto")
             }
+            else AppButton(
+                if (busy) "Espera..." else "Tomar foto", Modifier.weight(1f), enabled = !busy && session?.image != null
+            ) { shoot() }
         }
     }
 }
@@ -412,7 +407,7 @@ private suspend fun takeHdr(
     val state = camera.cameraInfo.exposureState
     if (!state.isExposureCompensationSupported) {
         toast(context, "Esta cámara no permite HDR; se toma una foto normal")
-        return takePhoto(context, capture, mirror, 2560)
+        return takePhoto(context, capture, mirror, photoSide(context))
     }
     val range = state.exposureCompensationRange
     val step = state.exposureCompensationStep.toFloat()
@@ -423,7 +418,7 @@ private suspend fun takeHdr(
             onStatus("HDR: foto ${n + 1} de 3, no muevas el teléfono")
             camera.cameraControl.setExposureCompensationIndex(value.coerceIn(range.lower, range.upper)).await(context)
             delay(350)
-            shots += takePhoto(context, capture, mirror, 1920)
+            shots += takePhoto(context, capture, mirror, minOf(1920, photoSide(context)))
         }
     } finally {
         camera.cameraControl.setExposureCompensationIndex(0)
@@ -482,7 +477,7 @@ private fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             presets.forEach { (name, value) ->
-                Chip(name, name == preset) {
+                AppButton(name, Modifier.width(112.dp), name == preset) {
                     preset = name
                     look = value
                     applied = value
@@ -498,16 +493,22 @@ private fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
             Bar("Calidez", look.warmth) { look.copy(warmth = it) }
             Bar("Viñeta", look.vignette) { look.copy(vignette = it) }
         }
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            OutlinedButton(onClick = onRetake) { Text("Otra") }
-            Chip(if (compare) "Ver retoque" else "Ver original", compare) { compare = !compare }
-            Button(enabled = result != null && rendered == applied && look == applied, onClick = {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton("Otra foto", Modifier.weight(1f), false) { onRetake() }
+            AppButton(if (compare) "Ver retoque" else "Ver original", Modifier.weight(1f), compare) { compare = !compare }
+            AppButton("Guardar", Modifier.weight(1f), enabled = result != null && rendered == applied && look == applied) {
                 if (Build.VERSION.SDK_INT < 29 && !has(context, Manifest.permission.WRITE_EXTERNAL_STORAGE))
                     askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 else save()
-            }) { Text("Guardar") }
+            }
         }
     }
+}
+
+// Los teléfonos con poca memoria trabajan con fotos más pequeñas
+private fun photoSide(context: Context): Int {
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    return if (manager.isLowRamDevice || manager.largeMemoryClass < 256) 1600 else 2560
 }
 
 private fun has(context: Context, permission: String) =
@@ -531,14 +532,15 @@ private fun load(context: Context, uri: Uri): Bitmap? = try {
     if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val limit = photoSide(context)
             val side = max(info.size.width, info.size.height)
-            if (side > 2560) decoder.setTargetSize(info.size.width * 2560 / side, info.size.height * 2560 / side)
+            if (side > limit) decoder.setTargetSize(info.size.width * limit / side, info.size.height * limit / side)
         }.copy(Bitmap.Config.ARGB_8888, false)
     } else {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / sample > 2560) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight) / sample > photoSide(context)) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
         context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, options) }
     }

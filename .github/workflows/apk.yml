@@ -11,15 +11,15 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - run: gradle assembleDebug --no-daemon
+      - run: gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: ParkBellaEstudio-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
       - name: Publicar APK en Releases
         if: github.ref == 'refs/heads/camara-pro'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ParkBellaPro.apk
+          cp app/build/outputs/apk/release/app-release.apk ParkBellaPro.apk
           gh release create "pro-${{ github.run_number }}" ParkBellaPro.apk --target "$GITHUB_SHA" --title "Park Bella Pro" --notes "APK de Park Bella Pro" --latest

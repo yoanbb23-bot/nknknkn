@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -47,9 +46,11 @@ fun NotesScreen(onBack: () -> Unit) {
                     prefs.edit().putString("nota", it).apply()
                 },
                 label = { Text("Mi nota") },
+                shape = Corner,
                 modifier = Modifier.fillMaxWidth().height(260.dp)
             )
-            Button(
+            AppButton(
+                "Enviar por WhatsApp",
                 enabled = note.isNotBlank(),
                 onClick = {
                     try {
@@ -59,7 +60,7 @@ fun NotesScreen(onBack: () -> Unit) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Enviar por WhatsApp") }
+            )
         }
     }
 }
@@ -122,18 +123,15 @@ fun CodesScreen(onBack: () -> Unit) {
                         label = { Text("Número de teléfono") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
+                        shape = Corner,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Button(
-                        enabled = clean.isNotEmpty(),
-                        onClick = { dial(context, "*99$clean") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Llamar con *99 (paga quien recibe)") }
-                    Button(
-                        enabled = clean.isNotEmpty(),
-                        onClick = { dial(context, "#31#$clean") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Llamar ocultando mi número") }
+                    AppButton("Llamar con *99 (paga quien recibe)", Modifier.fillMaxWidth(), enabled = clean.isNotEmpty()) {
+                        dial(context, "*99$clean")
+                    }
+                    AppButton("Llamar ocultando mi número", Modifier.fillMaxWidth(), enabled = clean.isNotEmpty()) {
+                        dial(context, "#31#$clean")
+                    }
                 }
             }
             cubaCodes.forEach { (section, codes) ->

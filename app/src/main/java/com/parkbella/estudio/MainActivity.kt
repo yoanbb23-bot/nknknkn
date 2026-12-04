@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -176,6 +175,7 @@ fun App() {
                         "Hola Park Bella Estudio, quisiera información sobre sus sesiones de fotos."
                     )
                 },
+                shape = Corner,
                 containerColor = Color(0xFF25D366),
                 contentColor = Color.White
             ) {
@@ -209,7 +209,7 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item {
@@ -238,19 +238,19 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
             }
         }
         items(galleries) { g ->
-            MenuCard(g.title, g.subtitle) { onNavigate(g.key) }
+            ShatterCard(g.title, g.subtitle) { onNavigate(g.key) }
         }
         item {
-            MenuCard("Paquetes y Precios", "Encuentra el paquete ideal") { onNavigate("packages") }
+            ShatterCard("Paquetes y Precios", "Encuentra el paquete ideal") { onNavigate("packages") }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f)) { MenuCard("Cámara Pro", "Belleza, HDR y video") { onNavigate("camera") } }
-                Box(Modifier.weight(1f)) { MenuCard("Mis notas", "Sobre tu paquete") { onNavigate("notes") } }
+                ShatterCard("Cámara Pro", "Belleza, HDR y video", Modifier.weight(1f)) { onNavigate("camera") }
+                ShatterCard("Mis notas", "Sobre tu paquete", Modifier.weight(1f)) { onNavigate("notes") }
             }
         }
         item {
-            MenuCard("Códigos de Cuba", "Saldo, *99, planes y más") { onNavigate("codes") }
+            ShatterCard("Códigos de Cuba", "Saldo, *99, planes y más") { onNavigate("codes") }
         }
         item {
             val context = LocalContext.current
@@ -278,11 +278,11 @@ fun SocialButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corner)
             .background(CardColor)
-            .border(1.dp, Gold, RoundedCornerShape(12.dp))
+            .border(1.dp, Gold, Corner)
             .clickable { onClick() }
-            .padding(vertical = 14.dp),
+            .height(48.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = Color.White, fontSize = 15.sp)
@@ -294,9 +294,9 @@ fun MenuCard(title: String, subtitle: String, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Corner)
             .background(CardColor)
-            .border(1.dp, Gold, RoundedCornerShape(16.dp))
+            .border(1.dp, Gold, Corner)
             .clickable { onClick() }
             .padding(20.dp)
     ) {
@@ -345,8 +345,8 @@ fun GalleryScreen(g: Gallery, onBack: () -> Unit) {
                         context, g.key, i,
                         Modifier
                             .aspectRatio(0.75f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, Gold, RoundedCornerShape(12.dp))
+                            .clip(Corner)
+                            .border(1.dp, Gold, Corner)
                             .clickable { selected = i }
                     )
                 }
@@ -417,9 +417,9 @@ fun PackagesScreen(onBack: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(Corner)
                         .background(CardColor)
-                        .border(1.dp, Gold, RoundedCornerShape(16.dp))
+                        .border(1.dp, Gold, Corner)
                         .padding(20.dp)
                 ) {
                     Text(p.name, color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -428,7 +428,7 @@ fun PackagesScreen(onBack: () -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(Corner)
                                 .clickable {
                                     openWhatsApp(
                                         context,

@@ -1,6 +1,7 @@
 package com.parkbella.estudio
 
 import android.graphics.Bitmap
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -79,7 +80,9 @@ class Retoucher(private val source: Bitmap) {
         val cx = w / 2f
         val cy = h / 2f
         val maxD = cx * cx + cy * cy
-        for (y in 0 until h) {
+        val cores = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
+        (0 until cores).map { core -> thread {
+        for (y in h * core / cores until h * (core + 1) / cores) {
             for (x in 0 until w) {
                 val i = y * w + x
                 val p = pixels[i]
@@ -127,6 +130,7 @@ class Retoucher(private val source: Bitmap) {
                     (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
             }
         }
+        } }.forEach { it.join() }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 }
