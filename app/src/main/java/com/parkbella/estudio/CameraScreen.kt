@@ -467,94 +467,16 @@ private suspend fun takeHdr(
     return withContext(Dispatchers.Default) { mergeHdr(shots) }
 }
 
-@Composable
-private fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
-    val context = LocalContext.current
-    var preset by remember { mutableStateOf("Natural") }
-    var look by remember { mutableStateOf(Look()) }
-    var applied by remember { mutableStateOf(Look()) }
-    var compare by remember { mutableStateOf(false) }
-    var retoucher by remember { mutableStateOf<Retoucher?>(null) }
-    var result by remember { mutableStateOf<Bitmap?>(null) }
-    var rendered by remember { mutableStateOf<Look?>(null) }
-
-    LaunchedEffect(original) { retoucher = withContext(Dispatchers.Default) { Retoucher(original) } }
-    LaunchedEffect(retoucher, applied) {
-        val r = retoucher ?: return@LaunchedEffect
-        val wanted = applied
-        result = withContext(Dispatchers.Default) { r.render(wanted) }
-        rendered = wanted
-    }
-
-    fun save() {
-        val bitmap = result ?: return
-        toast(context, if (saveToGallery(context, bitmap)) "Foto guardada en la galería" else "No se pudo guardar")
-    }
-    val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) save() else toast(context, "Sin permiso no se puede guardar")
-    }
-
-    @Composable
-    fun Bar(label: String, value: Int, change: (Int) -> Look) {
-        Text("$label: $value", color = Color.White, fontSize = 13.sp)
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { look = change(it.roundToInt()) },
-            onValueChangeFinished = { applied = look },
-            valueRange = 0f..100f,
-            modifier = Modifier.height(32.dp)
-        )
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val shown = if (compare) original else result
-            if (shown != null) Image(shown.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
-            if (!compare && rendered != applied) CircularProgressIndicator()
-        }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            presets.forEach { (name, value) ->
-                AppButton(name, Modifier.width(112.dp), name == preset) {
-                    preset = name
-                    look = value
-                    applied = value
-                }
-            }
-        }
-        Column(Modifier.height(190.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Bar("Alisado de piel", look.smooth) { look.copy(smooth = it) }
-            Bar("Aclarar piel", look.whiten) { look.copy(whiten = it) }
-            Bar("Brillo", look.bright) { look.copy(bright = it) }
-            Bar("Contraste", look.contrast) { look.copy(contrast = it) }
-            Bar("Color", look.color) { look.copy(color = it) }
-            Bar("Calidez", look.warmth) { look.copy(warmth = it) }
-            Bar("Viñeta", look.vignette) { look.copy(vignette = it) }
-        }
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppButton("Otra foto", Modifier.weight(1f), false) { onRetake() }
-            AppButton(if (compare) "Ver retoque" else "Ver original", Modifier.weight(1f), compare) { compare = !compare }
-            AppButton("Guardar", Modifier.weight(1f), enabled = result != null && rendered == applied && look == applied) {
-                if (Build.VERSION.SDK_INT < 29 && !has(context, Manifest.permission.WRITE_EXTERNAL_STORAGE))
-                    askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                else save()
-            }
-        }
-    }
-}
-
 // Los teléfonos con poca memoria trabajan con fotos más pequeñas
 private fun photoSide(context: Context): Int {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     return if (manager.isLowRamDevice || manager.largeMemoryClass < 256) 1600 else 2560
 }
 
-private fun has(context: Context, permission: String) =
+fun has(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
 // Endereza la foto, la refleja si es selfie y limita su tamaño
 private fun prepare(image: ImageProxy, mirror: Boolean, maxSide: Int): Bitmap {
@@ -588,7 +510,7 @@ private fun load(context: Context, uri: Uri): Bitmap? = try {
     null
 }
 
-private fun saveToGallery(context: Context, bitmap: Bitmap): Boolean = try {
+fun saveToGallery(context: Context, bitmap: Bitmap): Boolean = try {
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "ParkBella_${System.currentTimeMillis()}.jpg")
         put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")

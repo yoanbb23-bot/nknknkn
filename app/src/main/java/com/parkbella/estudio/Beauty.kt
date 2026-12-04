@@ -32,7 +32,7 @@ val presets = listOf(
 private fun luma(r: Int, g: Int, b: Int) = (r * 77 + g * 150 + b * 29) shr 8
 
 // Desenfoque de caja (horizontal y vertical) con suma deslizante
-private fun boxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {
+fun boxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {
     fun pass(input: IntArray, lines: Int, length: Int, lineStep: Int, step: Int): IntArray {
         val out = IntArray(input.size)
         val n = radius * 2 + 1
@@ -62,7 +62,7 @@ private fun boxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {
 }
 
 // Prepara la foto una sola vez para que las barras respondan rápido
-class Retoucher(private val source: Bitmap) {
+class Retoucher(source: Bitmap, private val face: FaceMask) {
     private val w = source.width
     private val h = source.height
     private val pixels = IntArray(w * h).also { source.getPixels(it, 0, w, 0, 0, w, h) }
@@ -96,7 +96,10 @@ class Retoucher(private val source: Bitmap) {
                 // Detección de tonos de piel (sirve para pieles claras y oscuras)
                 val cb = 128f - 0.169f * r0 - 0.331f * g0 + 0.5f * b0
                 val cr = 128f + 0.5f * r0 - 0.419f * g0 - 0.081f * b0
-                val skin = (1f - max(abs(cb - 105f) - 20f, 0f) / 12f).coerceIn(0f, 1f) *
+                // Solo dentro del rostro detectado; lo muy oscuro (pelo, barba) se respeta
+                val inFace = (face.mask[i].toInt() and 255) / 255f
+                val lit = ((luma(r0, g0, b0) - 35) / 30f).coerceIn(0f, 1f)
+                val skin = inFace * lit * (1f - max(abs(cb - 105f) - 20f, 0f) / 12f).coerceIn(0f, 1f) *
                     (1f - max(abs(cr - 153f) - 18f, 0f) / 12f).coerceIn(0f, 1f)
                 if (skin > 0f) {
                     val q = blurred[i]
