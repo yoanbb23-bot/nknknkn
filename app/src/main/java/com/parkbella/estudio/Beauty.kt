@@ -121,8 +121,9 @@ class Retoucher(private val source: Bitmap) {
                 val bc = c and 255
                 val cb = 128f - 0.169f * rc - 0.331f * gc + 0.5f * bc
                 val cr = 128f + 0.5f * rc - 0.419f * gc - 0.081f * bc
-                val tone = (1f - max(abs(cb - 105f) - 20f, 0f) / 24f).coerceIn(0f, 1f) *
-                    (1f - max(abs(cr - 153f) - 18f, 0f) / 24f).coerceIn(0f, 1f)
+                val ramp = if (mask == null) 12f else 24f
+                val tone = (1f - max(abs(cb - 105f) - 20f, 0f) / ramp).coerceIn(0f, 1f) *
+                    (1f - max(abs(cr - 153f) - 18f, 0f) / ramp).coerceIn(0f, 1f)
                 val skin = if (mask == null) tone else {
                     val lit = ((luma(r0, g0, b0) - 25) / 60f).coerceIn(0f, 1f)
                     (mask[i].toInt() and 255) / 255f * lit * (0.4f + 0.6f * tone)
