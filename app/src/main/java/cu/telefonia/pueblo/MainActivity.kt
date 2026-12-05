@@ -52,15 +52,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        Overlay.check(this)
+        Overlay.sync(applicationContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Settings.load(applicationContext)
+        Overlay.check(this)
         Nauta.restore(applicationContext)
         setContent {
             val scheme = if (IsLight) lightColorScheme(
@@ -99,6 +108,11 @@ private fun App() {
         tab = page
     }
     BackHandler(enabled = tab != 0) { go(0) }
+    val context = LocalContext.current
+    LaunchedEffect(Nauta.session, Settings.floating, Nauta.windowClosed, Overlay.allowed) {
+        Overlay.sync(context.applicationContext)
+    }
+    val pages = rememberSaveableStateHolder()
 
     Box(
         Modifier.fillMaxSize()
@@ -109,19 +123,20 @@ private fun App() {
             Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            when (tab) {
-                0 -> Home(Modifier.weight(1f)) { go(it) }
-                1 -> NautaScreen(Modifier.weight(1f))
-                else -> SettingsScreen(Modifier.weight(1f)) { go(0) }
-            }
-            if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Códigos", "Nauta Hogar").forEachIndexed { index, name ->
-                    CallButton(name, Sky, true, Modifier.weight(1f), selected = tab == index) { go(index) }
+            if (!typing) TopBar(tab) { go(it) }
+            Crossfade(tab, Modifier.weight(1f), animationSpec = tween(350), label = "página") { page ->
+                pages.SaveableStateProvider(page) {
+                    when (page) {
+                        0 -> Home(Modifier.fillMaxSize())
+                        1 -> NautaScreen(Modifier.fillMaxSize())
+                        2 -> SettingsScreen(Modifier.fillMaxSize()) { go(0) }
+                        else -> AboutScreen(Modifier.fillMaxSize()) { go(0) }
+                    }
                 }
             }
         }
         if (!typing) {
-            WhatsAppTab()
+            WhatsAppBubble()
             SessionWindow()
         }
     }
@@ -131,25 +146,7 @@ private fun App() {
 private fun keyboardOpen() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 @Composable
-private fun CornerMenu(modifier: Modifier, onPage: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Card)
-                .border(1.dp, Mint.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                .clickable(onClickLabel = "Menú") { open = true },
-            contentAlignment = Alignment.Center
-        ) { Text("☰", color = Mint, fontSize = 17.sp) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf("Ajustes y temas" to 2, "Nauta Hogar" to 1).forEach { (name, page) ->
-                DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPage(page) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun Home(modifier: Modifier, onPage: (Int) -> Unit) {
+private fun Home(modifier: Modifier) {
     val typing = keyboardOpen()
     var plans by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -210,21 +207,10 @@ private fun Home(modifier: Modifier, onPage: (Int) -> Unit) {
         }
     }
 
-    if (plans) AlertDialog(
-        onDismissRequest = { plans = false },
-        title = { Text("Comprar planes") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                planShortcuts.forEach { (name, code) ->
-                    CallButton("$name   $code", Sun, true, Modifier.fillMaxWidth()) {
-                        plans = false
-                        execute(code)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { plans = false }) { Text("Cerrar") } }
-    )
+    if (plans) PlansDialog(onClose = { plans = false }) {
+        plans = false
+        execute(it)
+    }
 
     asking?.let { code ->
         AlertDialog(
@@ -247,25 +233,13 @@ private fun Home(modifier: Modifier, onPage: (Int) -> Unit) {
         modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            CornerMenu(Modifier.align(Alignment.TopEnd), onPage)
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Telefonía del Pueblo", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, modifier = Modifier.padding(horizontal = 40.dp))
-                Text(
-                    "Aplicación desarrollada para facilitar el uso de los servicios de telefonía del pueblo",
-                    color = Soft, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center
-                )
-                Text("Desarrollada por Yoan Jesús Blanco Betancourt", color = Mint, fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            }
-        }
+        ElegantHeader()
         // Cuadrícula de 3 columnas; se oculta mientras se escribe el número
         if (typing) Spacer(Modifier.weight(1f))
-        else cubaCodes.chunked(3).forEach { row ->
+        else cubaCodes.chunked(3).forEachIndexed { line, row ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { item ->
-                    CodeTile(item, Modifier.weight(1f).fillMaxHeight()) {
+                    CodeTile(item, entrance(line + row.indexOf(item)).weight(1f).fillMaxHeight()) {
                         if (item.code == "*133#") {
                             focus.clearFocus()
                             plans = true
@@ -287,6 +261,7 @@ private fun Home(modifier: Modifier, onPage: (Int) -> Unit) {
             CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
             CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
         }
+        if (!typing) Spacer(Modifier.height(52.dp))
     }
 }
 
@@ -349,6 +324,6 @@ private fun CodeTile(item: Code, modifier: Modifier, onClick: () -> Unit) {
         }
         Text(item.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(item.code, color = Soft, fontSize = 10.sp, maxLines = 1)
+        if (item.code != "*133#") Text(item.code, color = Soft, fontSize = 10.sp, maxLines = 1)
     }
 }

@@ -21,6 +21,13 @@ jobs:
           mkdir -p ~/firma
           test -f ~/firma/telefonia.keystore || keytool -genkeypair -keystore ~/firma/telefonia.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Telefonia del Pueblo"
           echo "FIRMA=$HOME/firma/telefonia.keystore" >> "$GITHUB_ENV"
+      - name: Descargar las letras elegantes (Google Fonts)
+        run: |
+          mkdir -p app/src/main/assets
+          G=https://raw.githubusercontent.com/google/fonts/main
+          curl -fsSL --retry 3 -o app/src/main/assets/script.ttf $G/apache/satisfy/Satisfy-Regular.ttf
+          curl -fsSL --retry 3 -o app/src/main/assets/firma.ttf $G/ofl/greatvibes/GreatVibes-Regular.ttf
+          curl -fsSL --retry 3 -o app/src/main/assets/texto.ttf $G/ofl/marcellus/Marcellus-Regular.ttf
       - run: gradle testReleaseUnitTest --no-daemon
       - run: gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4

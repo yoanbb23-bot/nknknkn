@@ -85,7 +85,7 @@ class FloatingService : Service() {
             val time = duration(((now - Nauta.since) / 1000).coerceAtLeast(0))
             title.text = if (small) time else "Nauta Hogar"
             connected.text = "Conectado: $time"
-            left.text = "Restante: " + (Nauta.secondsLeft(now)?.let { duration(it) } ?: "sin dato")
+            remaining.text = "Restante: " + (Nauta.secondsLeft(now)?.let { duration(it) } ?: "sin dato")
             handler.postDelayed(this, 1000)
         }
     }
@@ -136,7 +136,7 @@ class FloatingService : Service() {
         val manager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         title = label(13f, Ink.toArgb()).apply { typeface = Typeface.DEFAULT_BOLD }
         connected = label(12f, Mint.toArgb())
-        left = label(12f, Sun.toArgb())
+        remaining = label(12f, Sun.toArgb())
         toggle = label(20f, Ink.toArgb()).apply {
             text = "–"
             setPadding(dp(14), 0, dp(8), 0)
@@ -144,7 +144,7 @@ class FloatingService : Service() {
                 small = !small
                 text = if (small) "+" else "–"
                 connected.visibility = if (small) View.GONE else View.VISIBLE
-                left.visibility = connected.visibility
+                remaining.visibility = connected.visibility
                 handler.removeCallbacks(tick)
                 handler.post(tick)
             }
@@ -173,7 +173,7 @@ class FloatingService : Service() {
             }
             addView(head, LinearLayout.LayoutParams(-1, -2))
             addView(connected)
-            addView(left)
+            addView(remaining)
         }
         val params = WindowManager.LayoutParams(
             -2, -2,

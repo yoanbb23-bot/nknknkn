@@ -48,6 +48,8 @@ object Nauta {
         loaded = true
         val p = Vault(context).load("sesion")
         since = clock(context).getLong("inicio", System.currentTimeMillis())
+        time = clock(context).getString("restante", null)
+        timeAt = clock(context).getLong("consulta", 0L)
         if (p != null && p.size == 5) session = Session(p[0], p[1], p[2], p[3], p[4])
     }
 
@@ -85,7 +87,7 @@ object Nauta {
             val kept = vault.save("sesion", listOf(s.username, s.csrf, s.userIp, s.uuid, s.cookies))
             val left = try { Portal(web).timeLeft(s) } catch (e: Exception) { null }
             val start = System.currentTimeMillis()
-            clock(app).edit().putLong("inicio", start).apply()
+            clock(app).edit().putLong("inicio", start).putString("restante", left).putLong("consulta", start).apply()
             ({
                 since = start
                 timeAt = start
@@ -102,8 +104,10 @@ object Nauta {
         val app = context.applicationContext
         work {
             val left = Portal(WebTransport(app, s.cookies)).timeLeft(s)
+            val at = System.currentTimeMillis()
+            clock(app).edit().putString("restante", left).putLong("consulta", at).apply()
             ({
-                timeAt = System.currentTimeMillis()
+                timeAt = at
                 time = left
                 if (left == null) message = "El portal no informó el tiempo disponible"
             })

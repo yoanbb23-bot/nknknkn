@@ -81,6 +81,12 @@ fun NautaScreen(modifier: Modifier) {
             Text("Conectado como", color = Soft)
             Text(session.username, color = Mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Nauta.time?.let { Text("Tiempo disponible: $it", color = Ink, fontSize = 16.sp) }
+            if (Settings.floating && !Overlay.allowed) {
+                Text("Para ver la ventanita sobre otras aplicaciones, permita “Mostrar sobre otras apps”",
+                    color = Soft, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Action("Permitir ventana flotante", Sun, true) { Overlay.askPermission(context) }
+            }
+            if (Nauta.windowClosed) Action("Mostrar ventana flotante", Mint, true) { Nauta.closeWindow(false) }
             Action("Actualizar tiempo", Sky, !Nauta.busy) { Nauta.refresh(context) }
             Action("Cerrar sesión", Coral, !Nauta.busy) { Nauta.logout(context) }
             if (!Nauta.busy && Nauta.message.isNotEmpty()) TextButton(onClick = { Nauta.discard(context) }) {

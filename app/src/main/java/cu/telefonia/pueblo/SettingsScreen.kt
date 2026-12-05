@@ -46,11 +46,15 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit) {
         Option("Modo oscuro AMOLED", "Fondo negro puro para ahorrar batería", Settings.amoled) {
             Settings.changeAmoled(context, it)
         }
-        Option("Ventana flotante de Nauta", "Muestra la hora mientras hay una sesión iniciada",
+        Option("Ventana flotante de Nauta", "Tiempo conectado y restante mientras hay una sesión",
             Settings.floating && !Nauta.windowClosed) {
             Settings.changeFloating(context, it)
             Nauta.closeWindow(false)
         }
+        if (!Overlay.allowed) TextButton(onClick = { Overlay.askPermission(context) }) {
+            Text("Permitir que se vea sobre otras aplicaciones", color = Sun)
+        }
+        Spacer(Modifier.height(70.dp))
     }
 }
 
