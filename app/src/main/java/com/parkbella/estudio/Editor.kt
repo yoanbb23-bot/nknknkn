@@ -37,6 +37,7 @@ private val Glass = Color(0xE6141008)
 private class Tool(val name: String, val get: (Look) -> Int, val set: (Look, Int) -> Look)
 
 private val tools = listOf(
+    Tool("Granitos", { it.blemish }, { l, v -> l.copy(blemish = v) }),
     Tool("Alisado", { it.smooth }, { l, v -> l.copy(smooth = v) }),
     Tool("Aclarar", { it.whiten }, { l, v -> l.copy(whiten = v) }),
     Tool("Brillo", { it.bright }, { l, v -> l.copy(bright = v) }),
@@ -47,7 +48,7 @@ private val tools = listOf(
 )
 
 @Composable
-fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
+fun FilterEditor(original: Bitmap, initialFun: String, onPro: (String) -> Unit, onRetake: () -> Unit) {
     val context = LocalContext.current
     var preset by remember { mutableStateOf("Natural") }
     var tool by remember { mutableStateOf(0) }
@@ -77,7 +78,7 @@ fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
         }
     }
 
-    var funny by remember { mutableStateOf(funFilters.first()) }
+    var funny by remember { mutableStateOf(initialFun) }
     var final by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
     var note by remember { mutableStateOf("") }
     LaunchedEffect(result, funny) {
@@ -104,6 +105,7 @@ fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             TopToggle("OTRA", false) { onRetake() }
+            TopToggle("PRO", true) { onPro(funny) }
             TopToggle("ORIGINAL", compare) { compare = !compare }
             TopToggle("GUARDAR", true, ready) {
                 if (Build.VERSION.SDK_INT < 29 && !has(context, Manifest.permission.WRITE_EXTERNAL_STORAGE))
@@ -120,18 +122,7 @@ fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
             note.ifEmpty { status }, color = Color.White, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(4.dp)
         )
-        // Filtros divertidos
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            AppButton("★ Sorpresa", Modifier.width(100.dp), false) {
-                funny = funFilters.drop(1).filter { it != funny }.random()
-            }
-            funFilters.forEach { name ->
-                AppButton(name, Modifier.width(100.dp), name == funny) { funny = name }
-            }
-        }
+        FilterStrip(funny) { funny = it }
         // Ajustes en círculos, como en la app de fotos de un teléfono
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),

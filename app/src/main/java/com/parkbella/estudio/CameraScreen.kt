@@ -1,5 +1,11 @@
 package com.parkbella.estudio
 
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import java.util.concurrent.Executors
+import androidx.compose.runtime.rememberUpdatedState
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
@@ -82,21 +88,25 @@ fun CameraScreen(onBack: () -> Unit) {
 
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var video by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(funFilters.first()) }
+    var shotFilter by remember { mutableStateOf(funFilters.first()) }
+    var pro by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val loaded = withContext(Dispatchers.IO) { load(context, uri) }
-            if (loaded != null) photo = loaded else toast(context, "No se pudo abrir la foto")
+            if (loaded != null) { shotFilter = funFilters.first(); photo = loaded } else toast(context, "No se pudo abrir la foto")
         }
     }
 
-    BackHandler(enabled = photo != null) { photo = null }
+    BackHandler(enabled = photo != null) { if (pro) pro = false else photo = null }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Cámara Pro", onBack)
         val taken = photo
         when {
-            taken != null -> FilterEditor(taken) { photo = null }
+            taken != null && pro -> ProEditor(taken, shotFilter) { pro = false }
+            taken != null -> FilterEditor(taken, shotFilter, onPro = { shotFilter = it; pro = true }) { photo = null }
             else -> {
                 if (!granted) AppButton("Permitir usar la cámara", Modifier.fillMaxWidth().padding(20.dp)) {
                     askCamera.launch(Manifest.permission.CAMERA)
@@ -104,11 +114,13 @@ fun CameraScreen(onBack: () -> Unit) {
                 else key(video) {
                     LiveCamera(
                         video,
+                        filter,
+                        onFilter = { filter = it },
                         onMode = { video = it },
                         onGallery = {
                             pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
-                    ) { photo = it }
+                    ) { shotFilter = if (video) funFilters.first() else filter; photo = it }
                 }
             }
         }
@@ -122,6 +134,9 @@ private class Session(
     val info: String
 )
 
+private val fourThree = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
+
 @SuppressLint("RestrictedApi")
 private fun bind(
     provider: ProcessCameraProvider,
@@ -130,14 +145,22 @@ private fun bind(
     front: Boolean,
     videoMode: Boolean,
     want4k: Boolean,
-    want60: Boolean
+    want60: Boolean,
+    analysis: ImageAnalysis
 ): Session {
     val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
     val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
     provider.unbindAll()
     if (!videoMode) {
-        val image = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
-        return Session(provider.bindToLifecycle(owner, selector, preview, image), image, null, "")
+        val image = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setResolutionSelector(fourThree).build()
+        return try {
+            Session(provider.bindToLifecycle(owner, selector, preview, image, analysis), image, null, "")
+        } catch (e: IllegalArgumentException) {
+            provider.unbindAll()
+            Session(provider.bindToLifecycle(owner, selector, preview, image), image, null,
+                "Este teléfono no permite filtros en vivo; se aplican al tomar la foto")
+        }
     }
     // Se pregunta a la cámara qué soporta antes de pedirlo
     val info = provider.bindToLifecycle(owner, selector, preview).cameraInfo
@@ -170,6 +193,8 @@ private fun bind(
 @Composable
 private fun LiveCamera(
     videoMode: Boolean,
+    filter: String,
+    onFilter: (String) -> Unit,
     onMode: (Boolean) -> Unit,
     onGallery: () -> Unit,
     onPhoto: (Bitmap) -> Unit
@@ -195,6 +220,43 @@ private fun LiveCamera(
     var seconds by remember { mutableStateOf(0L) }
     var status by remember { mutableStateOf("") }
 
+    var live by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
+    var faceCount by remember { mutableStateOf(0) }
+    val wantedFilter by rememberUpdatedState(filter)
+    val isFront by rememberUpdatedState(front)
+    val analysis = remember {
+        ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .setResolutionStrategy(ResolutionStrategy(android.util.Size(960, 720),
+                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .build()
+            ).build()
+    }
+    DisposableEffect(Unit) {
+        val worker = Executors.newSingleThreadExecutor()
+        val tracker = LiveFilter()
+        val main = ContextCompat.getMainExecutor(context)
+        analysis.setAnalyzer(worker) { image ->
+            image.use {
+                val name = wantedFilter
+                if (name != funFilters.first()) try {
+                    val (frame, faces) = tracker.process(prepare(it, isFront, 720), name)
+                    main.execute { live = name to frame; faceCount = faces }
+                } catch (e: Throwable) {
+                    main.execute { live = null }
+                }
+            }
+        }
+        onDispose {
+            analysis.clearAnalyzer()
+            worker.execute { tracker.close() }
+            worker.shutdown()
+        }
+    }
+
     LaunchedEffect(Unit) {
         try {
             provider = ProcessCameraProvider.getInstance(context).await(context)
@@ -205,7 +267,7 @@ private fun LiveCamera(
     LaunchedEffect(provider, front, want4k, want60) {
         val p = provider ?: return@LaunchedEffect
         try {
-            val s = bind(p, owner, view, front, videoMode, want4k, want60)
+            val s = bind(p, owner, view, front, videoMode, want4k, want60, analysis)
             session = s
             zoom = 1f
             status = s.info
@@ -309,6 +371,16 @@ private fun LiveCamera(
         // Visor
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+            val shown = live
+            if (!videoMode && filter != funFilters.first() && shown != null && shown.first == filter) {
+                Image(shown.second.asImageBitmap(), contentDescription = null,
+                    modifier = Modifier.fillMaxSize().background(Color.Black))
+                if (needsFace(filter)) Text(
+                    if (faceCount == 0) "Buscando rostros..." else "Rostros: $faceCount",
+                    color = Color(0xFFD4AF37), fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                )
+            }
             if (grid) Canvas(Modifier.fillMaxSize()) {
                 val line = Color.White.copy(alpha = 0.5f)
                 for (i in 1..2) {
@@ -347,6 +419,7 @@ private fun LiveCamera(
             status, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         )
+        if (!videoMode) FilterStrip(filter, onFilter)
         // Modos
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
             ModeLabel("VIDEO", videoMode, idle) { if (!videoMode) onMode(true) }
@@ -354,7 +427,7 @@ private fun LiveCamera(
         }
         // Galería, disparador y girar cámara
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

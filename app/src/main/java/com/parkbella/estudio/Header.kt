@@ -1,5 +1,6 @@
 package com.parkbella.estudio
 
+import androidx.compose.ui.platform.LocalContext
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
@@ -29,12 +30,11 @@ private const val TIARA = "M28 33 Q50 25 72 33 M28 33 L24 17 L37 25 L41 11 L47 2
 
 private fun strokes(data: String): Path = PathParser().parsePathString(data).toPath().asAndroidPath()
 
-private fun textPath(text: String, face: Typeface, width: Float, baseline: Float, share: Float): Pair<Path, Float> {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 100f; letterSpacing = 0.14f }
-    paint.textSize = 100f * width * share / paint.measureText(text)
+private fun textPath(text: String, face: Typeface, size: Float, spacing: Float): Pair<Path, Float> {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = size; letterSpacing = spacing }
     val path = Path()
-    paint.getTextPath(text, 0, text.length, (width - paint.measureText(text)) / 2f, baseline, path)
-    return path to paint.textSize
+    paint.getTextPath(text, 0, text.length, 0f, 0f, path)
+    return path to paint.measureText(text)
 }
 
 // Dibuja solo la parte "progress" del trazo, contorno por contorno
@@ -62,16 +62,30 @@ private fun DrawScope.trace(path: Path, progress: Float, thickness: Float) {
     }
 }
 
-private fun DrawScope.title(progress: Float, shine: Float) {
-    val serif = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-    val (name, big) = textPath("Park Bella", serif, size.width, size.height * 0.62f, 0.82f)
-    val (studio, _) = textPath("ESTUDIO", Typeface.create(Typeface.SERIF, Typeface.NORMAL), size.width, size.height * 0.94f, 0.42f)
+// "Park Bella" en letra manuscrita y debajo ESTUDIO con la camarita al lado
+private fun DrawScope.title(script: Typeface, sans: Typeface, progress: Float, shine: Float) {
+    val h = size.height
+    val (name, nameWidth) = textPath("Park Bella", script, h * 0.66f, 0f)
+    val fit = minOf(1f, size.width * 0.94f / nameWidth)
+    name.transform(android.graphics.Matrix().apply {
+        setScale(fit, fit); postTranslate((size.width - nameWidth * fit) / 2f, h * 0.56f)
+    })
+    val (studio, studioWidth) = textPath("ESTUDIO", sans, h * 0.2f, 0.28f)
+    val icon = h * 0.34f
+    val gap = h * 0.06f
+    val left = (size.width - studioWidth - gap - icon) / 2f
+    studio.offset(left, h * 0.92f)
+    val place = android.graphics.Matrix().apply {
+        setScale(icon / 100f, icon / 100f); postTranslate(left + studioWidth + gap, h * 0.65f)
+    }
+    val camera = strokes(CAMERA).apply { transform(place) }
+    val tiara = strokes(TIARA).apply { transform(place) }
     // Relleno dorado que aparece al terminar el trazo, con un brillo que lo recorre
-    val alpha = ((progress - 0.75f) / 0.25f).coerceIn(0f, 1f)
+    val alpha = ((progress - 0.5f) / 0.2f).coerceIn(0f, 1f)
     val x = -size.width + size.width * 3f * shine
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = android.graphics.LinearGradient(
-            x, 0f, x + size.width * 0.5f, big * 0.3f,
+            x, 0f, x + size.width * 0.5f, h * 0.2f,
             intArrayOf(GoldInk, android.graphics.Color.WHITE, GoldInk), null, android.graphics.Shader.TileMode.CLAMP
         )
         this.alpha = (alpha * 255).toInt()
@@ -80,8 +94,10 @@ private fun DrawScope.title(progress: Float, shine: Float) {
         it.nativeCanvas.drawPath(name, fill)
         it.nativeCanvas.drawPath(studio, fill)
     }
-    trace(name, progress, 1.2.dp.toPx())
-    trace(studio, progress, 0.8.dp.toPx())
+    trace(name, progress / 0.6f, 0.9.dp.toPx())
+    trace(studio, progress / 0.6f, 0.6.dp.toPx())
+    trace(camera, (progress - 0.4f) / 0.35f, 1.2.dp.toPx())
+    trace(tiara, (progress - 0.7f) / 0.3f, 1.2.dp.toPx())
 }
 
 @Composable
@@ -91,42 +107,14 @@ private fun shine(): Float {
     return value
 }
 
-// Nombre elegante del menú principal
+// Título animado encima de los botones
 @Composable
 fun ElegantTitle() {
+    val context = LocalContext.current
+    val script = remember { Typeface.createFromAsset(context.assets, "script.ttf") }
+    val sans = remember { Typeface.createFromAsset(context.assets, "estudio.ttf") }
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1500)) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(2600, easing = LinearEasing)) }
     val light = shine()
-    Canvas(Modifier.fillMaxWidth().height(76.dp)) { title(progress.value, light) }
-}
-
-// Entrada de la app: nombre, cámara y tiara que se dibujan con trazos. Un toque la salta.
-@Composable
-fun IntroScreen(onDone: () -> Unit) {
-    val time = remember { Animatable(0f) }
-    val done by rememberUpdatedState(onDone)
-    LaunchedEffect(Unit) {
-        time.animateTo(1f, tween(3600, easing = LinearEasing))
-        delay(900)
-        done()
-    }
-    val light = shine()
-    Column(
-        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { done() },
-        verticalArrangement = Arrangement.Center
-    ) {
-        val t = time.value
-        Canvas(Modifier.fillMaxWidth().height(130.dp)) { title(t / 0.45f, light) }
-        Canvas(Modifier.fillMaxWidth().height(260.dp)) {
-            val side = minOf(size.width * 0.7f, size.height)
-            val matrix = android.graphics.Matrix().apply {
-                setScale(side / 100f, side / 100f)
-                postTranslate((size.width - side) / 2f, 4.dp.toPx())
-            }
-            val camera = strokes(CAMERA).apply { transform(matrix) }
-            val tiara = strokes(TIARA).apply { transform(matrix) }
-            trace(camera, (t - 0.3f) / 0.4f, 2.dp.toPx())
-            trace(tiara, (t - 0.68f) / 0.32f, 2.dp.toPx())
-        }
-    }
+    Canvas(Modifier.fillMaxWidth().height(104.dp)) { title(script, sans, progress.value, light) }
 }

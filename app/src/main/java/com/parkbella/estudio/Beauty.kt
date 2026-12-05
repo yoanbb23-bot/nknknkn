@@ -16,11 +16,12 @@ data class Look(
     val color: Int = 50,
     val warmth: Int = 50,
     val vignette: Int = 0,
-    val face: Boolean = false
+    val face: Boolean = false,
+    val blemish: Int = 60
 )
 
 val presets = listOf(
-    "Original" to Look(smooth = 0, whiten = 0),
+    "Original" to Look(smooth = 0, whiten = 0, blemish = 0),
     "Natural" to Look(),
     "Porcelana" to Look(smooth = 80, whiten = 45, bright = 54, color = 46, face = true),
     "Radiante" to Look(smooth = 55, whiten = 20, bright = 58, contrast = 55, color = 58),
@@ -76,6 +77,13 @@ class Retoucher(private val source: Bitmap) {
     private val pixels = IntArray(w * h).also { source.getPixels(it, 0, w, 0, 0, w, h) }
     private val blurred = boxBlur(pixels, w, h, max(2, max(w, h) / 160))
 
+    // Dos escalas: la diferencia entre ellas son manchas y granitos; el poro queda fuera y se conserva
+    private val fine = max(w, h).let { side -> boxBlur(pixels, w, h, max(1, side / 800)) }
+    private val broad = max(w, h).let { side ->
+        val r = max(4, side / 130)
+        boxBlur(boxBlur(pixels, w, h, r), w, h, r)
+    }
+
     // El rostro solo se busca cuando un filtro lo necesita (Porcelana)
     private val found: FaceMask by lazy {
         try {
@@ -91,6 +99,7 @@ class Retoucher(private val source: Bitmap) {
         val mask = if (look.face) found.mask else null
         val out = IntArray(w * h)
         val smooth = look.smooth / 100f
+        val blemish = look.blemish / 100f
         val whiten = look.whiten / 100f
         val bright = (look.bright - 50) * 0.9f
         val contrast = 1f + (look.contrast - 50) / 100f
@@ -129,16 +138,20 @@ class Retoucher(private val source: Bitmap) {
                     (mask[i].toInt() and 255) / 255f * lit * (0.4f + 0.6f * tone)
                 }
                 if (skin > 0f) {
-                    val q = blurred[i]
-                    val r1 = (q shr 16) and 255
-                    val g1 = (q shr 8) and 255
-                    val b1 = q and 255
-                    // Cuanto más fuerte es el borde (ojos, cejas, pelo), menos se alisa
-                    val edge = abs(luma(r0, g0, b0) - luma(r1, g1, b1))
-                    val k = smooth * skin * (1f - edge / (18f + 30f * smooth)).coerceIn(0f, 1f)
-                    r += (r1 - r) * k
-                    g += (g1 - g) * k
-                    b += (b1 - b) * k
+                    val s = fine[i]
+                    val l = broad[i]
+                    val dr = ((s shr 16) and 255) - ((l shr 16) and 255)
+                    val dg = ((s shr 8) and 255) - ((l shr 8) and 255)
+                    val db = (s and 255) - (l and 255)
+                    val dark = -(dr * 77 + dg * 150 + db * 29) / 256f
+                    val red = (dr - dg).toFloat()
+                    val spot = (max(dark - 3f, 0f) / 9f + max(red - 3f, 0f) / 7f).coerceAtMost(1f)
+                    // Los contrastes muy fuertes (pestañas, cejas, pelo, labios) no se tocan
+                    val keep = (1f - max(abs(dark) - 28f, 0f) / 22f).coerceIn(0f, 1f)
+                    val k = skin * keep * max(smooth * 0.65f, blemish * spot)
+                    r -= dr * k
+                    g -= dg * k
+                    b -= db * k
                     val wk = whiten * skin * 0.26f
                     r += (255f - r) * wk
                     g += (255f - g) * wk

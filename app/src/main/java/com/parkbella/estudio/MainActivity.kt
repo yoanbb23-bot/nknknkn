@@ -1,6 +1,5 @@
 package com.parkbella.estudio
 
-import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -168,9 +167,7 @@ fun App() {
         contentScale = ContentScale.Crop
     )
 
-    var intro by rememberSaveable { mutableStateOf(true) }
-    if (intro) IntroScreen { intro = false }
-    else Scaffold(
+    Scaffold(
         containerColor = Color.Transparent,
         // Los mismos enlaces al fondo en todos los menús
         bottomBar = { if (screen != "camera") SocialBar() }
