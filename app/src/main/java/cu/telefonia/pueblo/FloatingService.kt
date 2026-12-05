@@ -71,7 +71,7 @@ class FloatingService : Service() {
     private var window: View? = null
     private lateinit var title: TextView
     private lateinit var connected: TextView
-    private lateinit var left: TextView
+    private lateinit var remaining: TextView
     private lateinit var toggle: TextView
     private var small = false
 
