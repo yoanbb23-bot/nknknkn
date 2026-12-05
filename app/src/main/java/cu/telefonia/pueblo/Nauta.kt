@@ -21,6 +21,25 @@ object Nauta {
     var time by mutableStateOf<String?>(null)
         private set
 
+    var windowClosed by mutableStateOf(false)
+        private set
+    var since by mutableStateOf(0L)
+        private set
+    private var timeAt = 0L
+
+    fun closeWindow(value: Boolean) {
+        windowClosed = value
+    }
+
+    // Tiempo disponible según la última consulta, descontando lo transcurrido
+    fun secondsLeft(now: Long): Long? {
+        val parts = time?.split(":")?.map { it.toLongOrNull() ?: return null } ?: return null
+        if (parts.size != 3) return null
+        return (parts[0] * 3600 + parts[1] * 60 + parts[2] - (now - timeAt) / 1000).coerceAtLeast(0)
+    }
+
+    private fun clock(context: Context) = context.getSharedPreferences("sesion_hora", Context.MODE_PRIVATE)
+
     private val main = Handler(Looper.getMainLooper())
     private var loaded = false
 
@@ -28,6 +47,7 @@ object Nauta {
         if (loaded) return
         loaded = true
         val p = Vault(context).load("sesion")
+        since = clock(context).getLong("inicio", System.currentTimeMillis())
         if (p != null && p.size == 5) session = Session(p[0], p[1], p[2], p[3], p[4])
     }
 
@@ -64,7 +84,12 @@ object Nauta {
             val s = Portal(web).login(name, password).copy(cookies = web.cookies())
             val kept = vault.save("sesion", listOf(s.username, s.csrf, s.userIp, s.uuid, s.cookies))
             val left = try { Portal(web).timeLeft(s) } catch (e: Exception) { null }
+            val start = System.currentTimeMillis()
+            clock(app).edit().putLong("inicio", start).apply()
             ({
+                since = start
+                timeAt = start
+                windowClosed = false
                 session = s
                 time = left
                 message = if (kept) "Sesión iniciada" else "Sesión iniciada. Ciérrela antes de salir de la app"
@@ -78,6 +103,7 @@ object Nauta {
         work {
             val left = Portal(WebTransport(app, s.cookies)).timeLeft(s)
             ({
+                timeAt = System.currentTimeMillis()
                 time = left
                 if (left == null) message = "El portal no informó el tiempo disponible"
             })

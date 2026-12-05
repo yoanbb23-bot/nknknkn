@@ -2,17 +2,9 @@ package cu.telefonia.pueblo
 
 import androidx.compose.ui.graphics.Color
 
-val Night = Color(0xFF0A1020)
-val Card = Color(0xFF141D33)
-val Mint = Color(0xFF3EE0C5)
-val Sun = Color(0xFFF4C968)
-val Sky = Color(0xFF6FB6FF)
-val Coral = Color(0xFFFF8E7E)
-val Soft = Color(0xFF9AA8C4)
-
 data class Code(val title: String, val code: String, val icon: String, val color: Color)
 
-val cubaCodes = listOf(
+val cubaCodes get() = listOf(
     Code("Saldo", "*222#", "coin", Mint),
     Code("Bonos", "*222*266#", "gift", Mint),
     Code("Datos", "*222*328#", "signal", Mint),
@@ -28,6 +20,15 @@ val cubaCodes = listOf(
     Code("Activar espera", "*43#", "phone", Coral),
     Code("Quitar espera", "#43#", "phone", Coral),
     Code("Quitar desvío", "#21#", "phone", Coral)
+)
+
+// Accesos directos del menú de compra
+val planShortcuts = listOf(
+    "Planes de datos" to "*133*1#",
+    "Planes de voz" to "*133*2#",
+    "Planes de SMS" to "*133*3#",
+    "Plan Amigos" to "*133*4#",
+    "Menú completo" to "*133#"
 )
 
 // Deja solo las cifras y quita el prefijo de Cuba (+53) si viene incluido

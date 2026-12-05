@@ -33,7 +33,6 @@ fun NautaScreen(modifier: Modifier) {
     var remember by rememberSaveable { mutableStateOf(vault.available) }
     var visible by remember { mutableStateOf(false) }
     var hasSaved by remember { mutableStateOf(saved != null) }
-    LaunchedEffect(Unit) { Nauta.restore(context.applicationContext) }
     LaunchedEffect(Nauta.busy) { if (!Nauta.busy) hasSaved = vault.load("cuenta") != null }
     val shape = RoundedCornerShape(16.dp)
 
@@ -42,7 +41,7 @@ fun NautaScreen(modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Nauta Hogar", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Nauta Hogar", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         val session = Nauta.session
         if (session == null) {
             Text("Conéctese a su Wi-Fi de Nauta Hogar e inicie sesión", color = Soft, fontSize = 13.sp,
@@ -66,7 +65,7 @@ fun NautaScreen(modifier: Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(checked = remember, onCheckedChange = { remember = it })
-                Text("Guardar usuario y contraseña", color = Color.White)
+                Text("Guardar usuario y contraseña", color = Ink)
             }
             Action("Iniciar sesión", Mint, !Nauta.busy && user.isNotBlank() && password.isNotEmpty()) {
                 focus.clearFocus()
@@ -81,7 +80,7 @@ fun NautaScreen(modifier: Modifier) {
         } else {
             Text("Conectado como", color = Soft)
             Text(session.username, color = Mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Nauta.time?.let { Text("Tiempo disponible: $it", color = Color.White, fontSize = 16.sp) }
+            Nauta.time?.let { Text("Tiempo disponible: $it", color = Ink, fontSize = 16.sp) }
             Action("Actualizar tiempo", Sky, !Nauta.busy) { Nauta.refresh(context) }
             Action("Cerrar sesión", Coral, !Nauta.busy) { Nauta.logout(context) }
             if (!Nauta.busy && Nauta.message.isNotEmpty()) TextButton(onClick = { Nauta.discard(context) }) {
@@ -99,7 +98,7 @@ private fun Action(text: String, color: Color, enabled: Boolean, onClick: () -> 
         onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp),
         shape = RoundedCornerShape(25.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = color, contentColor = Night,
+            containerColor = color, contentColor = OnAccent,
             disabledContainerColor = Card, disabledContentColor = Soft
         )
     ) { Text(text, fontWeight = FontWeight.Bold) }

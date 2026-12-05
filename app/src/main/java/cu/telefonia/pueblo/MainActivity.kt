@@ -51,18 +51,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Settings.load(applicationContext)
+        Nauta.restore(applicationContext)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Mint, onPrimary = Night, background = Night,
-                    surface = Card, surfaceContainerHigh = Card
-                )
-            ) {
+            val scheme = if (IsLight) lightColorScheme(
+                primary = Mint, onPrimary = OnAccent, background = Night, surface = Card,
+                surfaceContainer = Card, surfaceContainerHigh = Card, onSurface = Ink, onSurfaceVariant = Soft
+            ) else darkColorScheme(
+                primary = Mint, onPrimary = OnAccent, background = Night, surface = Card,
+                surfaceContainer = Card, surfaceContainerHigh = Card, onSurface = Ink, onSurfaceVariant = Soft
+            )
+            val light = IsLight
+            SideEffect {
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = light
+                bars.isAppearanceLightNavigationBars = light
+                @Suppress("DEPRECATION")
+                run {
+                    window.statusBarColor = Top.toArgb()
+                    window.navigationBarColor = Night.toArgb()
+                }
+                window.decorView.setBackgroundColor(Night.toArgb())
+            }
+            MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize(), color = Night) { App() }
             }
         }
@@ -73,28 +93,65 @@ class MainActivity : ComponentActivity() {
 private fun App() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
-    Column(
+    val typing = keyboardOpen()
+    fun go(page: Int) {
+        focus.clearFocus()
+        tab = page
+    }
+    BackHandler(enabled = tab != 0) { go(0) }
+
+    Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF14264A), Night, Night)))
-            // El teclado solo empuja la pantalla de Nauta; la cuadrícula de códigos no se encoge
-            .then(if (tab == 1) Modifier.safeDrawingPadding() else Modifier.systemBarsPadding())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .background(Brush.verticalGradient(listOf(Top, Night, Night)))
+            .safeDrawingPadding()
     ) {
-        if (tab == 0) Home(Modifier.weight(1f)) else NautaScreen(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Códigos", "Nauta Hogar").forEachIndexed { index, name ->
-                CallButton(name, Sky, true, Modifier.weight(1f), selected = tab == index) {
-                    focus.clearFocus()
-                    tab = index
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (tab) {
+                0 -> Home(Modifier.weight(1f)) { go(it) }
+                1 -> NautaScreen(Modifier.weight(1f))
+                else -> SettingsScreen(Modifier.weight(1f)) { go(0) }
+            }
+            if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Códigos", "Nauta Hogar").forEachIndexed { index, name ->
+                    CallButton(name, Sky, true, Modifier.weight(1f), selected = tab == index) { go(index) }
                 }
+            }
+        }
+        if (!typing) {
+            WhatsAppTab()
+            SessionWindow()
+        }
+    }
+}
+
+@Composable
+private fun keyboardOpen() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+@Composable
+private fun CornerMenu(modifier: Modifier, onPage: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Card)
+                .border(1.dp, Mint.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = "Menú") { open = true },
+            contentAlignment = Alignment.Center
+        ) { Text("☰", color = Mint, fontSize = 17.sp) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf("Ajustes y temas" to 2, "Nauta Hogar" to 1).forEach { (name, page) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPage(page) })
             }
         }
     }
 }
 
 @Composable
-private fun Home(modifier: Modifier) {
+private fun Home(modifier: Modifier, onPage: (Int) -> Unit) {
+    val typing = keyboardOpen()
+    var plans by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var number by rememberSaveable { mutableStateOf("") }
@@ -153,6 +210,22 @@ private fun Home(modifier: Modifier) {
         }
     }
 
+    if (plans) AlertDialog(
+        onDismissRequest = { plans = false },
+        title = { Text("Comprar planes") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                planShortcuts.forEach { (name, code) ->
+                    CallButton("$name   $code", Sun, true, Modifier.fillMaxWidth()) {
+                        plans = false
+                        execute(code)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { plans = false }) { Text("Cerrar") } }
+    )
+
     asking?.let { code ->
         AlertDialog(
             onDismissRequest = {},
@@ -174,12 +247,32 @@ private fun Home(modifier: Modifier) {
         modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Telefonía del Pueblo", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(
-                "Aplicación desarrollada para facilitar el uso de los servicios de telefonía del pueblo",
-                color = Soft, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center
-            )
+        Box(Modifier.fillMaxWidth()) {
+            CornerMenu(Modifier.align(Alignment.TopEnd), onPage)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Telefonía del Pueblo", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, modifier = Modifier.padding(horizontal = 40.dp))
+                Text(
+                    "Aplicación desarrollada para facilitar el uso de los servicios de telefonía del pueblo",
+                    color = Soft, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center
+                )
+                Text("Desarrollada por Yoan Jesús Blanco Betancourt", color = Mint, fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
+        }
+        // Cuadrícula de 3 columnas; se oculta mientras se escribe el número
+        if (typing) Spacer(Modifier.weight(1f))
+        else cubaCodes.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { item ->
+                    CodeTile(item, Modifier.weight(1f).fillMaxHeight()) {
+                        if (item.code == "*133#") {
+                            focus.clearFocus()
+                            plans = true
+                        } else execute(item.code)
+                    }
+                }
+            }
         }
         OutlinedTextField(
             value = number,
@@ -194,12 +287,6 @@ private fun Home(modifier: Modifier) {
             CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
             CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
         }
-        // Cuadrícula de 3 columnas que ocupa justo el alto disponible, sin deslizar
-        cubaCodes.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { CodeTile(it, Modifier.weight(1f).fillMaxHeight()) { execute(it.code) } }
-            }
-        }
     }
 }
 
@@ -213,7 +300,7 @@ private fun CallButton(
         shape = RoundedCornerShape(23.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) color else Card,
-            contentColor = if (selected) Night else Color.White,
+            contentColor = if (selected) OnAccent else Ink,
             disabledContainerColor = Card, disabledContentColor = Soft
         ),
         contentPadding = PaddingValues(horizontal = 6.dp)
@@ -260,7 +347,7 @@ private fun CodeTile(item: Code, modifier: Modifier, onClick: () -> Unit) {
                 }
             }
         }
-        Text(item.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        Text(item.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(item.code, color = Soft, fontSize = 10.sp, maxLines = 1)
     }
