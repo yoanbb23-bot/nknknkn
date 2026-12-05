@@ -490,7 +490,7 @@ private fun prepare(image: ImageProxy, mirror: Boolean, maxSide: Int): Bitmap {
 }
 
 // Abre una foto de la galería, reducida para poder retocarla
-private fun load(context: Context, uri: Uri): Bitmap? = try {
+fun load(context: Context, uri: Uri): Bitmap? = try {
     if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

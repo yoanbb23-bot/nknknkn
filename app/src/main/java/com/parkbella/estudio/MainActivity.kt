@@ -77,28 +77,28 @@ val packs = listOf(
     Pack(
         "Photobook 8x12 pulgadas",
         listOf(
-            PackOption("20 páginas", "\$000"),
-            PackOption("22 páginas plus", "\$000"),
-            PackOption("30 páginas", "\$000"),
-            PackOption("30 páginas plus", "\$000")
+            PackOption("20 páginas", "Consultar"),
+            PackOption("22 páginas plus", "Consultar"),
+            PackOption("30 páginas", "Consultar"),
+            PackOption("30 páginas plus", "Consultar")
         )
     ),
     Pack(
         "Photobook 10x12 pulgadas",
         listOf(
-            PackOption("20 páginas", "\$000"),
-            PackOption("22 páginas plus", "\$000"),
-            PackOption("30 páginas", "\$000"),
-            PackOption("30 páginas plus", "\$000")
+            PackOption("20 páginas", "Consultar"),
+            PackOption("22 páginas plus", "Consultar"),
+            PackOption("30 páginas", "Consultar"),
+            PackOption("30 páginas plus", "Consultar")
         )
     ),
     Pack(
         "Photobook 12x16 pulgadas",
         listOf(
-            PackOption("20 páginas", "\$000"),
-            PackOption("22 páginas plus", "\$000"),
-            PackOption("30 páginas", "\$000"),
-            PackOption("30 páginas plus", "\$000")
+            PackOption("20 páginas", "Consultar"),
+            PackOption("22 páginas plus", "Consultar"),
+            PackOption("30 páginas", "Consultar"),
+            PackOption("30 páginas plus", "Consultar")
         )
     )
 )
@@ -117,8 +117,8 @@ data class Pack(val name: String, val options: List<PackOption>)
 // Ejemplo: quince_1.jpg, quince_2.jpg ...
 val galleries = listOf(
     Gallery("quince", "Quinceañeras", "Tu día más especial"),
-    Gallery("ninos", "Niños y Bebés", "Recuerdos que crecen"),
-    Gallery("familiar", "Familiar", "Momentos en familia"),
+    Gallery("bodas", "Bodas", "El sí para siempre"),
+    Gallery("familia", "Niños y Familia", "Bebés y familiares"),
     Gallery("embarazo", "Embarazadas", "Una espera hermosa")
 )
 
@@ -198,7 +198,7 @@ fun App() {
                 "codes" -> CodesScreen { screen = "home" }
                 else -> {
                     val g = galleries.first { it.key == screen }
-                    GalleryScreen(g) { screen = "home" }
+                    CategoryScreen(g) { screen = "home" }
                 }
             }
         }
@@ -210,10 +210,10 @@ fun App() {
 fun HomeScreen(onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val cards = galleries.map { Triple(it.title, it.subtitle, it.key) } + listOf(
-        Triple("Paquetes y Precios", "El paquete ideal", "packages"),
-        Triple("Códigos de Cuba", "Saldo, *99 y planes", "codes"),
+        Triple("Paquetes y Precios", "Libros y medidas", "packages"),
         Triple("Cámara Pro", "Belleza, HDR y video", "camera"),
-        Triple("Mis notas", "Sobre tu paquete", "notes")
+        Triple("Mis notas", "Sobre tu paquete", "notes"),
+        Triple("Códigos de Cuba", "Saldo, *99 y planes", "codes")
     )
     // Todo se reparte en el alto disponible, sin deslizar
     Column(
@@ -230,7 +230,7 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
         cards.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { (title, subtitle, key) ->
-                    ApertureCard(title, subtitle, Modifier.weight(1f).fillMaxHeight()) { onNavigate(key) }
+                    MenuButton(key, title, subtitle, Modifier.weight(1f).fillMaxHeight()) { onNavigate(key) }
                 }
             }
         }
@@ -280,86 +280,6 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
         Text(title, color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.padding(horizontal = 36.dp))
-    }
-}
-
-@Composable
-fun GalleryScreen(g: Gallery, onBack: () -> Unit) {
-    val context = LocalContext.current
-    var selected by remember { mutableStateOf<Int?>(null) }
-
-    BackHandler(enabled = selected != null) { selected = null }
-
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            ScreenHeader(g.title, onBack)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 100.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items((1..PHOTO_COUNT).toList()) { i ->
-                    Photo(
-                        context, g.key, i,
-                        Modifier
-                            .aspectRatio(0.75f)
-                            .clip(Corner)
-                            .border(1.dp, Gold, Corner)
-                            .clickable { selected = i }
-                    )
-                }
-            }
-        }
-
-        selected?.let { i ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.95f))
-                    .clickable { selected = null },
-                contentAlignment = Alignment.Center
-            ) {
-                Photo(
-                    context, g.key, i,
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(0.75f)
-                        .padding(16.dp),
-                    ContentScale.Fit
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun Photo(
-    context: Context,
-    key: String,
-    index: Int,
-    modifier: Modifier,
-    fit: ContentScale = ContentScale.Crop
-) {
-    val id = remember(key, index) {
-        context.resources.getIdentifier("${key}_$index", "drawable", context.packageName)
-    }
-    if (id != 0) {
-        Image(
-            painter = painterResource(id),
-            contentDescription = null,
-            modifier = modifier,
-            contentScale = fit
-        )
-    } else {
-        Box(
-            modifier.background(
-                Brush.verticalGradient(listOf(Color(0xFF2A2A2A), Color(0xFF0D0D0D)))
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Foto $index", color = Gold, textAlign = TextAlign.Center)
-        }
     }
 }
 

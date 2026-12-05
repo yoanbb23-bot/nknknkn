@@ -99,13 +99,9 @@ private val cubaCodes = listOf(
     "Recargar cupón" to "*666",
     "Atención cliente" to "*2266",
     "Buzón de voz" to "*123",
-    "Ambulancia" to "104",
-    "Bomberos" to "105",
-    "Policía" to "106",
     "Activar espera" to "*43#",
     "Quitar espera" to "#43#",
-    "Quitar desvío" to "#21#",
-    "Ver IMEI" to "*#06#"
+    "Quitar desvío" to "#21#"
 )
 
 private fun message(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
@@ -162,9 +158,7 @@ fun CodesScreen(onBack: () -> Unit) {
     }
 
     fun execute(code: String) {
-        // Android no deja que una app marque sola emergencias ni muestre el IMEI
-        if (code in listOf("104", "105", "106", "*#06#")) open(context, Intent.ACTION_DIAL, code)
-        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
             PackageManager.PERMISSION_GRANTED
         ) run(context, code) { reply = it }
         else {

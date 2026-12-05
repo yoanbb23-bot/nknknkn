@@ -63,63 +63,6 @@ fun AppButton(
     }
 }
 
-// Tarjeta del menú principal: al tocarla se cierra un diafragma, como al tomar una foto
-@Composable
-fun ApertureCard(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val closed = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    Box(
-        modifier
-            .clip(Corner)
-            .drawWithContent {
-                drawContent()
-                val t = closed.value
-                if (t > 0f) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val far = size.width + size.height
-                    val radius = (hypot(size.width, size.height) / 2f) * 1.16f * (1f - t)
-                    fun point(i: Int, r: Float): Offset {
-                        val angle = Math.toRadians(i * 60.0 + t * 70.0)
-                        return center + Offset((cos(angle) * r).toFloat(), (sin(angle) * r).toFloat())
-                    }
-                    // Seis láminas que giran y dejan un hueco hexagonal cada vez menor
-                    for (i in 0 until 6) {
-                        val a = point(i, radius)
-                        val b = point(i + 1, radius)
-                        val blade = Path().apply {
-                            moveTo(a.x, a.y)
-                            lineTo(b.x, b.y)
-                            point(i + 1, far).let { lineTo(it.x, it.y) }
-                            point(i, far).let { lineTo(it.x, it.y) }
-                            close()
-                        }
-                        drawPath(blade, if (i % 2 == 0) Color(0xFF101010) else Color(0xFF1D1D1D))
-                        val tail = a + (a - b) * 3f
-                        drawLine(Accent, tail, b, 1.dp.toPx())
-                    }
-                }
-            }
-            .background(Panel)
-            .border(1.dp, Accent, Corner)
-            .clickable(enabled = !closed.isRunning) {
-                scope.launch {
-                    closed.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
-                    onClick()
-                    closed.snapTo(0f)
-                }
-            }
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-                lineHeight = 18.sp, textAlign = TextAlign.Center)
-            Text(subtitle, color = Color(0xFFBBBBBB), fontSize = 11.sp, maxLines = 2,
-                lineHeight = 13.sp, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
 // Botón de red social: los tres miden lo mismo y cada uno lleva su color
 @Composable
 fun BrandButton(text: String, brush: Brush, modifier: Modifier = Modifier, onClick: () -> Unit) {
