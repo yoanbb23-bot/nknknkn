@@ -1,0 +1,179 @@
+package cu.telefonia.pueblo
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
+
+@Composable
+fun LineIcon(name: String, color: Color, modifier: Modifier) {
+    val strokes = remember(name) {
+        drawings.getValue(name).split("M").filter { it.isNotBlank() }
+            .map { PathParser().parsePathString("M$it").toPath() }
+    }
+    Canvas(modifier) {
+        val side = minOf(size.width, size.height)
+        translate((size.width - side) / 2f, (size.height - side) / 2f) {
+            scale(side / 100f, Offset.Zero) {
+                strokes.forEach { drawPath(it, color, style = Stroke(5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            }
+        }
+    }
+}
+
+// Entrada escalonada de los elementos
+@Composable
+fun entrance(index: Int): Modifier {
+    val value = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index * 55L)
+        value.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+    }
+    return Modifier.graphicsLayer {
+        alpha = value.value.coerceIn(0f, 1f)
+        scaleX = 0.7f + 0.3f * value.value
+        scaleY = scaleX
+        translationY = (1f - value.value) * 60f
+    }
+}
+
+private val planLooks = listOf("signal", "phone", "mail", "familia", "codes")
+
+@Composable
+fun PlansDialog(onClose: () -> Unit, onBuy: (String) -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        val outer = RoundedCornerShape(28.dp)
+        Column(
+            Modifier.fillMaxWidth().clip(outer).background(Brush.verticalGradient(listOf(Top, Night)))
+                .border(1.dp, Mint.copy(alpha = 0.5f), outer)
+                .verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Comprar planes", color = Ink, fontSize = 30.sp, fontFamily = FontFamily(fonts().script))
+            val colors = listOf(Mint, Sun, Sky, Coral, Mint)
+            planShortcuts.forEachIndexed { index, (name, code) ->
+                val shape = RoundedCornerShape(20.dp)
+                val color = colors[index % colors.size]
+                Row(
+                    entrance(index).fillMaxWidth().clip(shape)
+                        .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.30f), Card)))
+                        .border(1.dp, color.copy(alpha = 0.6f), shape)
+                        .clickable { onBuy(code) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(42.dp).clip(CircleShape).background(color.copy(alpha = 0.22f)).padding(9.dp)) {
+                        LineIcon(planLooks[index % planLooks.size], color, Modifier.fillMaxSize())
+                    }
+                    Text(name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+                    Text("›", color = color, fontSize = 26.sp)
+                }
+            }
+            TextButton(onClick = onClose) { Text("Cerrar", color = Soft) }
+        }
+    }
+}
+
+@Composable
+fun TopBar(tab: Int, onPage: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TabButton("Códigos", "codes", tab == 0, Modifier.weight(1f)) { onPage(0) }
+        TabButton("Nauta Hogar", "signal", tab == 1, Modifier.weight(1.2f)) { onPage(1) }
+        Box {
+            val shape = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.size(46.dp).clip(shape).background(Card).border(1.dp, Sun.copy(alpha = 0.7f), shape)
+                    .clickable(onClickLabel = "Menú") { open = true },
+                contentAlignment = Alignment.Center
+            ) { Text("☰", color = Sun, fontSize = 19.sp) }
+            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                listOf("Ajustes y temas" to 2, "Acerca de" to 3).forEach { (name, page) ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPage(page) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabButton(text: String, icon: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val glow by animateFloatAsState(if (selected) 1f else 0f, tween(450), label = "pestaña")
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.height(46.dp)
+            .graphicsLayer { scaleX = 0.96f + 0.04f * glow; scaleY = scaleX }
+            .clip(shape)
+            .background(Card)
+            .background(Brush.horizontalGradient(listOf(Mint.copy(alpha = glow), Sky.copy(alpha = glow))))
+            .border(1.dp, Mint.copy(alpha = 0.55f), shape)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val color = if (selected) OnAccent else Ink
+        LineIcon(icon, color, Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
+    val tools = listOf(
+        Triple("GitHub", "Guarda el código del proyecto y compila la APK de forma automática.", "codes"),
+        Triple("Android Studio", "Entorno oficial de Google para crear aplicaciones Android.", "phone"),
+        Triple("GIMP", "Editor libre de imágenes para el trabajo gráfico.", "gift"),
+        Triple("Claude", "Asistente de inteligencia artificial de Anthropic, usado para programar y diseñar.", "chat")
+    )
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextButton(onClick = onBack) { Text("‹ Volver", color = Mint) }
+        ElegantHeader()
+        Text("Programas usados en su desarrollo", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        tools.forEachIndexed { index, (name, detail, icon) ->
+            val shape = RoundedCornerShape(18.dp)
+            Row(
+                entrance(index + 2).fillMaxWidth().clip(shape).background(Card)
+                    .border(1.dp, Mint.copy(alpha = 0.35f), shape).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LineIcon(icon, Sun, Modifier.size(34.dp))
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text(name, color = Ink, fontWeight = FontWeight.Bold)
+                    Text(detail, color = Soft, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(70.dp))
+    }
+}
