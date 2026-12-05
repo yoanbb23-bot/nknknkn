@@ -1,5 +1,6 @@
 package com.parkbella.estudio
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -167,23 +168,12 @@ fun App() {
         contentScale = ContentScale.Crop
     )
 
-    Scaffold(
+    var intro by rememberSaveable { mutableStateOf(true) }
+    if (intro) IntroScreen { intro = false }
+    else Scaffold(
         containerColor = Color.Transparent,
-        floatingActionButton = {
-            if (screen !in listOf("home", "camera", "notes", "codes")) ExtendedFloatingActionButton(
-                onClick = {
-                    openWhatsApp(
-                        context,
-                        "Hola Park Bella Estudio, quisiera información sobre sus sesiones de fotos."
-                    )
-                },
-                shape = Corner,
-                containerColor = Color(0xFF25D366),
-                contentColor = Color.White
-            ) {
-                Text("WhatsApp", fontWeight = FontWeight.Bold)
-            }
-        }
+        // Los mismos enlaces al fondo en todos los menús
+        bottomBar = { if (screen != "camera") SocialBar() }
     ) { padding ->
         Box(
             Modifier
@@ -221,28 +211,12 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("PARK BELLA", color = Gold, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-            Text("ESTUDIO", color = Color.White, fontSize = 14.sp, letterSpacing = 10.sp)
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth(0.4f).height(2.dp).background(Gold))
-        }
+        ElegantTitle()
         cards.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { (title, subtitle, key) ->
                     MenuButton(key, title, subtitle, Modifier.weight(1f).fillMaxHeight()) { onNavigate(key) }
                 }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BrandButton("Instagram", Brush.linearGradient(listOf(
-                Color(0xFF515BD4), Color(0xFF8134AF), Color(0xFFDD2A7B), Color(0xFFF58529)
-            )), Modifier.weight(1f)) { openUrl(context, INSTAGRAM_ESTUDIO_URL) }
-            BrandButton("Facebook", SolidColor(Color(0xFF1877F2)), Modifier.weight(1f)) {
-                openUrl(context, FACEBOOK_URL)
-            }
-            BrandButton("WhatsApp", SolidColor(Color(0xFF25D366)), Modifier.weight(1f)) {
-                openWhatsApp(context, "Hola Park Bella Estudio, quisiera información sobre sus sesiones de fotos.")
             }
         }
     }
@@ -289,7 +263,7 @@ fun PackagesScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Paquetes y Precios", onBack)
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(packs) { p ->

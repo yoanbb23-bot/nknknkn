@@ -27,8 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Yellow = Color(0xFFFFD60A)
-private val Glass = Color(0x99000000)
+private val Yellow = Color(0xFFD4AF37)
+private val Glass = Color(0xE6141008)
 private val Red = Color(0xFFFF3B30)
 
 // Opción de la barra superior: amarilla cuando está activada
@@ -36,10 +36,11 @@ private val Red = Color(0xFFFF3B30)
 fun TopToggle(text: String, active: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier.size(width = 76.dp, height = 36.dp).alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape).background(Glass).clickable(enabled = enabled, onClick = onClick),
+            .clip(CircleShape).background(Glass).border(1.dp, Yellow, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (active) Yellow else Color.White, fontSize = 12.sp,
+        Text(text, color = if (active) Yellow else Color(0xFFFFE9A8), fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -47,10 +48,10 @@ fun TopToggle(text: String, active: Boolean, enabled: Boolean = true, onClick: (
 @Composable
 fun ZoomDot(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(Glass).clickable(onClick = onClick),
+        Modifier.size(40.dp).clip(CircleShape).background(Glass).border(1.dp, Yellow, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (active) Yellow else Color.White, fontSize = 12.sp,
+        Text(text, color = if (active) Yellow else Color(0xFFFFE9A8), fontSize = 12.sp,
             fontWeight = FontWeight.Bold)
     }
 }
@@ -62,7 +63,7 @@ fun ModeLabel(text: String, active: Boolean, enabled: Boolean, onClick: () -> Un
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (active) Yellow else Color.White, fontSize = 14.sp,
+        Text(text, color = if (active) Yellow else Color(0xFFFFE9A8), fontSize = 14.sp,
             fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
@@ -75,13 +76,13 @@ fun Shutter(video: Boolean, recording: Boolean, enabled: Boolean, onClick: () ->
     val inner by animateDpAsState(if (recording) 30.dp else if (pressed) 52.dp else 62.dp, label = "disparador")
     val corner by animateDpAsState(if (recording) 6.dp else 31.dp, label = "forma")
     Box(
-        Modifier.size(78.dp).alpha(if (enabled) 1f else 0.4f).border(4.dp, Color.White, CircleShape)
+        Modifier.size(78.dp).alpha(if (enabled) 1f else 0.4f).border(4.dp, Yellow, CircleShape)
             .clip(CircleShape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .semantics { contentDescription = if (!video) "Tomar foto" else if (recording) "Detener" else "Grabar" },
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(inner).clip(RoundedCornerShape(corner)).background(if (video) Red else Color.White))
+        Box(Modifier.size(inner).clip(RoundedCornerShape(corner)).background(if (video) Red else Yellow))
     }
 }
 
@@ -89,14 +90,14 @@ fun Shutter(video: Boolean, recording: Boolean, enabled: Boolean, onClick: () ->
 fun GalleryButton(enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(8.dp))
-            .background(Glass).border(1.dp, Color.White, RoundedCornerShape(8.dp))
+            .background(Glass).border(1.dp, Yellow, RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = "Galería" },
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.size(28.dp)) {
             val w = size.width
-            drawCircle(Color.White, w * 0.11f, Offset(w * 0.7f, w * 0.27f))
+            drawCircle(Yellow, w * 0.11f, Offset(w * 0.7f, w * 0.27f))
             drawPath(Path().apply {
                 moveTo(0f, w * 0.85f)
                 lineTo(w * 0.34f, w * 0.38f)
@@ -104,7 +105,7 @@ fun GalleryButton(enabled: Boolean, onClick: () -> Unit) {
                 lineTo(w * 0.72f, w * 0.54f)
                 lineTo(w, w * 0.85f)
                 close()
-            }, Color.White)
+            }, Yellow)
         }
     }
 }
@@ -113,6 +114,7 @@ fun GalleryButton(enabled: Boolean, onClick: () -> Unit) {
 fun FlipButton(enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp).alpha(if (enabled) 1f else 0.4f).clip(CircleShape).background(Glass)
+            .border(1.dp, Yellow, CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = "Girar cámara" },
         contentAlignment = Alignment.Center
@@ -121,16 +123,16 @@ fun FlipButton(enabled: Boolean, onClick: () -> Unit) {
             val w = size.width
             val line = Stroke(2.5.dp.toPx())
             for (start in listOf(200f, 20f)) {
-                drawArc(Color.White, start, 130f, false, Offset(w * 0.12f, w * 0.12f),
+                drawArc(Yellow, start, 130f, false, Offset(w * 0.12f, w * 0.12f),
                     Size(w * 0.76f, w * 0.76f), style = line)
             }
             // Puntas de las flechas al final de cada arco
             drawPath(Path().apply {
                 moveTo(w * 0.70f, w * 0.34f); lineTo(w * 0.98f, w * 0.26f); lineTo(w * 0.88f, w * 0.55f); close()
-            }, Color.White)
+            }, Yellow)
             drawPath(Path().apply {
                 moveTo(w * 0.30f, w * 0.66f); lineTo(w * 0.02f, w * 0.74f); lineTo(w * 0.12f, w * 0.45f); close()
-            }, Color.White)
+            }, Yellow)
         }
     }
 }

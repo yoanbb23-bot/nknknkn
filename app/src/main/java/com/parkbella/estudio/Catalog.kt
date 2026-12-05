@@ -166,7 +166,7 @@ fun CategoryScreen(g: Gallery, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(g.title, onBack)
             LazyColumn(
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 100.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item { Heading("LIBROS (PHOTOBOOKS)") }
@@ -218,7 +218,7 @@ fun CategoryScreen(g: Gallery, onBack: () -> Unit) {
             BackHandler { open = null }
             Box(Modifier.fillMaxSize().background(Color.Black).clickable { open = null }) {
                 FileImage(file, 1600, Modifier.fillMaxSize().padding(12.dp), ContentScale.Fit)
-                AppButton("Eliminar foto", Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp).width(180.dp), false) {
+                AppButton("Eliminar foto", Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).width(180.dp), false) {
                     confirm = true
                 }
             }

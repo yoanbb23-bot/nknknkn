@@ -202,15 +202,8 @@ fun CodesScreen(onBack: () -> Unit) {
             cubaCodes.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (title, code) ->
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().clip(Corner).background(Color(0xEE151515))
-                                .border(1.dp, Color(0xFFD4AF37), Corner).clickable { execute(code) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(title, color = Color(0xFFD4AF37), fontSize = 12.sp, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                            Text(code, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                        MenuButton(codeIcon(title), title, code, Modifier.weight(1f).fillMaxHeight(), true) {
+                            execute(code)
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -218,4 +211,15 @@ fun CodesScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun codeIcon(title: String) = when (title) {
+    "Saldo", "Transferir saldo" -> "coin"
+    "Bonos", "Recargar cupón" -> "gift"
+    "Datos" -> "signal"
+    "Plan de voz", "Activar espera", "Quitar espera", "Quitar desvío" -> "phone"
+    "Plan SMS", "Buzón de voz" -> "mail"
+    "Plan Amigos" -> "familia"
+    "Atención cliente" -> "chat"
+    else -> "codes"
 }

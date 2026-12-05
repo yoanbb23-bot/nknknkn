@@ -31,8 +31,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private val Yellow = Color(0xFFFFD60A)
-private val Glass = Color(0x99000000)
+private val Yellow = Color(0xFFD4AF37)
+private val Glass = Color(0xE6141008)
 
 private class Tool(val name: String, val get: (Look) -> Int, val set: (Look, Int) -> Look)
 
@@ -77,14 +77,26 @@ fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
         }
     }
 
+    var funny by remember { mutableStateOf(funFilters.first()) }
+    var final by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
+    var note by remember { mutableStateOf("") }
+    LaunchedEffect(result, funny) {
+        val base = result ?: return@LaunchedEffect
+        final = null
+        val wanted = funny
+        val (image, message) = withContext(Dispatchers.Default) { applyFun(base, wanted) }
+        final = wanted to image
+        note = message
+    }
+
     fun save() {
-        val bitmap = result ?: return
+        val bitmap = final?.second ?: return
         toast(context, if (saveToGallery(context, bitmap)) "Foto guardada en la galería" else "No se pudo guardar")
     }
     val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) save() else toast(context, "Sin permiso no se puede guardar")
     }
-    val ready = result != null && rendered == applied && look == applied
+    val ready = final?.first == funny && rendered == applied && look == applied
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -100,14 +112,26 @@ fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val shown = if (compare) original else result ?: original
+            val shown = if (compare) original else final?.second ?: result ?: original
             Image(shown.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
-            if (!compare && rendered != applied) CircularProgressIndicator(color = Color.White)
+            if (!compare && (rendered != applied || final == null)) CircularProgressIndicator(color = Color.White)
         }
         Text(
-            status, color = Color.White, fontSize = 12.sp,
+            note.ifEmpty { status }, color = Color.White, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(4.dp)
         )
+        // Filtros divertidos
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AppButton("★ Sorpresa", Modifier.width(100.dp), false) {
+                funny = funFilters.drop(1).filter { it != funny }.random()
+            }
+            funFilters.forEach { name ->
+                AppButton(name, Modifier.width(100.dp), name == funny) { funny = name }
+            }
+        }
         // Ajustes en círculos, como en la app de fotos de un teléfono
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
