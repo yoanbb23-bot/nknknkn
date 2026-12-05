@@ -37,6 +37,10 @@ fun findFaces(source: Bitmap): FaceMask {
     val canvasBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(canvasBitmap)
     canvas.drawColor(Color.BLACK)
+    val holesBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val holes = Canvas(holesBitmap)
+    holes.drawColor(Color.BLACK)
+    var faceWidth = 0
     var count = 0
     try {
         for (found in Tasks.await(finder.process(InputImage.fromBitmap(source, 0)))) {
@@ -48,21 +52,33 @@ fun findFaces(source: Bitmap): FaceMask {
             val crop = Bitmap.createBitmap(source, area.left, area.top, area.width(), area.height())
             val face = Tasks.await(outliner.process(InputImage.fromBitmap(crop, 0)))
                 .maxByOrNull { it.boundingBox.width() } ?: continue
-            if (draw(canvas, face, area.left.toFloat(), area.top.toFloat())) count++
+            if (draw(canvas, holes, face, area.left.toFloat(), area.top.toFloat())) {
+                count++
+                faceWidth = max(faceWidth, face.boundingBox.width())
+            }
         }
     } finally {
         finder.close()
         outliner.close()
     }
-    val pixels = IntArray(w * h)
-    canvasBitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-    // Borde suave para que el retoque no se note
-    val soft = boxBlur(pixels, w, h, max(2, max(w, h) / 300))
-    // Las zonas protegidas se mantienen en cero aunque el borde se difumine
-    return FaceMask(ByteArray(w * h) { minOf(soft[it] and 255, pixels[it] and 255).toByte() }, count)
+    // Degradado amplio en el borde de la cara y corto alrededor de ojos, cejas y boca
+    fun blurred(bitmap: Bitmap, radius: Int): IntArray {
+        val px = IntArray(w * h)
+        bitmap.getPixels(px, 0, w, 0, 0, w, h)
+        return boxBlur(boxBlur(px, w, h, radius), w, h, radius)
+    }
+    val oval = blurred(canvasBitmap, max(3, faceWidth / 12))
+    val parts = blurred(holesBitmap, max(2, faceWidth / 45))
+    val mask = ByteArray(w * h) {
+        val t = (((oval[it] and 255) / 255f - 0.3f) / 0.7f).coerceIn(0f, 1f)
+        val face = t * t * (3f - 2f * t)
+        val keep = 1f - ((parts[it] and 255) / 255f * 1.7f).coerceAtMost(1f)
+        (face * keep * 255f).toInt().toByte()
+    }
+    return FaceMask(mask, count)
 }
 
-private fun draw(canvas: Canvas, face: Face, dx: Float, dy: Float): Boolean {
+private fun draw(canvas: Canvas, holes: Canvas, face: Face, dx: Float, dy: Float): Boolean {
     fun points(type: Int): List<PointF> = face.getContour(type)?.points.orEmpty()
     fun path(list: List<PointF>) = Path().apply {
         list.forEachIndexed { i, p -> if (i == 0) moveTo(p.x + dx, p.y + dy) else lineTo(p.x + dx, p.y + dy) }
@@ -77,13 +93,12 @@ private fun draw(canvas: Canvas, face: Face, dx: Float, dy: Float): Boolean {
     }
     canvas.drawPath(path(oval), paint)
 
-    paint.color = Color.BLACK
     paint.style = Paint.Style.FILL_AND_STROKE
     paint.strokeJoin = Paint.Join.ROUND
     fun protect(list: List<PointF>, margin: Float) {
         if (list.isEmpty()) return
         paint.strokeWidth = size * margin
-        canvas.drawPath(path(list), paint)
+        holes.drawPath(path(list), paint)
     }
     protect(points(FaceContour.LEFT_EYE), 0.07f)
     protect(points(FaceContour.RIGHT_EYE), 0.07f)

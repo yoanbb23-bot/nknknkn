@@ -15,13 +15,14 @@ data class Look(
     val contrast: Int = 50,
     val color: Int = 50,
     val warmth: Int = 50,
-    val vignette: Int = 0
+    val vignette: Int = 0,
+    val face: Boolean = false
 )
 
 val presets = listOf(
     "Original" to Look(smooth = 0, whiten = 0),
     "Natural" to Look(),
-    "Porcelana" to Look(smooth = 80, whiten = 45, bright = 54, color = 46),
+    "Porcelana" to Look(smooth = 80, whiten = 45, bright = 54, color = 46, face = true),
     "Radiante" to Look(smooth = 55, whiten = 20, bright = 58, contrast = 55, color = 58),
     "Dorado" to Look(smooth = 50, warmth = 72, color = 56, vignette = 20),
     "Fresco" to Look(smooth = 45, whiten = 25, warmth = 35),
@@ -30,6 +31,13 @@ val presets = listOf(
 )
 
 private fun luma(r: Int, g: Int, b: Int) = (r * 77 + g * 150 + b * 29) shr 8
+
+// Al subir la luz se aclaran más las sombras que las zonas ya claras
+private fun soften(value: Float, light: Float): Float {
+    val v = value.coerceIn(0f, 255f)
+    return if (light > 0f) v + light * 1.5f * (1f - v / 255f) * (0.35f + v / 390f) * 1.4f
+    else v + light * (0.4f + v / 425f)
+}
 
 // Desenfoque de caja (horizontal y vertical) con suma deslizante
 fun boxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {
@@ -62,13 +70,25 @@ fun boxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {
 }
 
 // Prepara la foto una sola vez para que las barras respondan rápido
-class Retoucher(source: Bitmap, private val face: FaceMask) {
+class Retoucher(private val source: Bitmap) {
     private val w = source.width
     private val h = source.height
     private val pixels = IntArray(w * h).also { source.getPixels(it, 0, w, 0, 0, w, h) }
     private val blurred = boxBlur(pixels, w, h, max(2, max(w, h) / 160))
 
+    // El rostro solo se busca cuando un filtro lo necesita (Porcelana)
+    private val found: FaceMask by lazy {
+        try {
+            findFaces(source)
+        } catch (e: Exception) {
+            FaceMask(ByteArray(w * h), 0)
+        }
+    }
+
+    fun faceCount(): Int = found.faces
+
     fun render(look: Look): Bitmap {
+        val mask = if (look.face) found.mask else null
         val out = IntArray(w * h)
         val smooth = look.smooth / 100f
         val whiten = look.whiten / 100f
@@ -96,11 +116,19 @@ class Retoucher(source: Bitmap, private val face: FaceMask) {
                 // Detección de tonos de piel (sirve para pieles claras y oscuras)
                 val cb = 128f - 0.169f * r0 - 0.331f * g0 + 0.5f * b0
                 val cr = 128f + 0.5f * r0 - 0.419f * g0 - 0.081f * b0
-                // Solo dentro del rostro detectado; lo muy oscuro (pelo, barba) se respeta
-                val inFace = (face.mask[i].toInt() and 255) / 255f
-                val lit = ((luma(r0, g0, b0) - 35) / 30f).coerceIn(0f, 1f)
-                val skin = inFace * lit * (1f - max(abs(cb - 105f) - 20f, 0f) / 12f).coerceIn(0f, 1f) *
-                    (1f - max(abs(cr - 153f) - 18f, 0f) / 12f).coerceIn(0f, 1f)
+                // En Porcelana el color se mide en la imagen suavizada para que no haya cortes
+                val c = if (mask != null) blurred[i] else p
+                val rc = (c shr 16) and 255
+                val gc = (c shr 8) and 255
+                val bc = c and 255
+                val cb = 128f - 0.169f * rc - 0.331f * gc + 0.5f * bc
+                val cr = 128f + 0.5f * rc - 0.419f * gc - 0.081f * bc
+                val tone = (1f - max(abs(cb - 105f) - 20f, 0f) / 24f).coerceIn(0f, 1f) *
+                    (1f - max(abs(cr - 153f) - 18f, 0f) / 24f).coerceIn(0f, 1f)
+                val skin = if (mask == null) tone else {
+                    val lit = ((luma(r0, g0, b0) - 25) / 60f).coerceIn(0f, 1f)
+                    (mask[i].toInt() and 255) / 255f * lit * (0.4f + 0.6f * tone)
+                }
                 if (skin > 0f) {
                     val q = blurred[i]
                     val r1 = (q shr 16) and 255
@@ -112,16 +140,16 @@ class Retoucher(source: Bitmap, private val face: FaceMask) {
                     r += (r1 - r) * k
                     g += (g1 - g) * k
                     b += (b1 - b) * k
-                    val wk = whiten * skin * 0.35f
+                    val wk = whiten * skin * 0.26f
                     r += (255f - r) * wk
                     g += (255f - g) * wk
                     b += (255f - b) * wk
                 }
 
                 val gray = 0.299f * r + 0.587f * g + 0.114f * b
-                r = (gray + (r - gray) * sat - 128f) * contrast + 128f + bright + warm
-                g = (gray + (g - gray) * sat - 128f) * contrast + 128f + bright
-                b = (gray + (b - gray) * sat - 128f) * contrast + 128f + bright - warm
+                r = soften((gray + (r - gray) * sat - 128f) * contrast + 128f, bright) + warm
+                g = soften((gray + (g - gray) * sat - 128f) * contrast + 128f, bright)
+                b = soften((gray + (b - gray) * sat - 128f) * contrast + 128f, bright) - warm
                 if (vig > 0f) {
                     val d = ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / maxD
                     val f = 1f - vig * d

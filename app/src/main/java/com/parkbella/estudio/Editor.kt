@@ -57,28 +57,24 @@ fun FilterEditor(original: Bitmap, onRetake: () -> Unit) {
     var retoucher by remember { mutableStateOf<Retoucher?>(null) }
     var result by remember { mutableStateOf<Bitmap?>(null) }
     var rendered by remember { mutableStateOf<Look?>(null) }
-    var status by remember { mutableStateOf("Buscando rostros...") }
+    var status by remember { mutableStateOf("") }
 
-    LaunchedEffect(original) {
-        retoucher = withContext(Dispatchers.Default) {
-            val face = try {
-                findFaces(original)
-            } catch (e: Exception) {
-                FaceMask(ByteArray(original.width * original.height), 0)
-            }
-            status = when (face.faces) {
-                0 -> "No se detectó un rostro: no se alisa ni aclara la piel"
-                1 -> "1 rostro detectado"
-                else -> "${face.faces} rostros detectados"
-            }
-            Retoucher(original, face)
-        }
-    }
+    LaunchedEffect(original) { retoucher = withContext(Dispatchers.Default) { Retoucher(original) } }
     LaunchedEffect(retoucher, applied) {
         val r = retoucher ?: return@LaunchedEffect
         val wanted = applied
-        result = withContext(Dispatchers.Default) { r.render(wanted) }
+        if (wanted.face) status = "Buscando rostros..."
+        val (image, faces) = withContext(Dispatchers.Default) {
+            r.render(wanted) to if (wanted.face) r.faceCount() else -1
+        }
+        result = image
         rendered = wanted
+        status = when (faces) {
+            -1 -> ""
+            0 -> "No se detectó un rostro: no se alisa ni aclara la piel"
+            1 -> "1 rostro detectado"
+            else -> "$faces rostros detectados"
+        }
     }
 
     fun save() {

@@ -1,7 +1,7 @@
 package com.parkbella.estudio
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -18,16 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
 val Corner = RoundedCornerShape(6.dp)
 private val Accent = Color(0xFFD4AF37)
@@ -61,66 +62,70 @@ fun AppButton(
     }
 }
 
-// Tarjeta del menú principal: al tocarla destella como un flash y se rompe
+// Tarjeta del menú principal: al tocarla se cierra un diafragma, como al tomar una foto
 @Composable
-fun ShatterCard(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val progress = remember { Animatable(0f) }
+fun ApertureCard(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val closed = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     Box(
         modifier
-            .fillMaxWidth()
-            .height(96.dp)
+            .clip(Corner)
             .drawWithContent {
-                val t = progress.value
-                if (t == 0f) {
-                    drawContent()
-                } else {
-                    val w = size.width
-                    val h = size.height
-                    val center = Offset(w * 0.5f, h * 0.5f)
-                    val edge = listOf(
-                        Offset(0f, 0f), Offset(w * 0.35f, 0f), Offset(w * 0.7f, 0f), Offset(w, 0f),
-                        Offset(w, h * 0.6f), Offset(w, h), Offset(w * 0.6f, h), Offset(w * 0.25f, h),
-                        Offset(0f, h), Offset(0f, h * 0.4f)
-                    )
-                    for (i in edge.indices) {
-                        val a = edge[i]
-                        val b = edge[(i + 1) % edge.size]
-                        val piece = Path().apply {
-                            moveTo(center.x, center.y)
-                            lineTo(a.x, a.y)
+                drawContent()
+                val t = closed.value
+                if (t > 0f) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val far = size.width + size.height
+                    val radius = (size.getDistance() / 2f) * 1.16f * (1f - t)
+                    fun point(i: Int, r: Float): Offset {
+                        val angle = Math.toRadians(i * 60.0 + t * 70.0)
+                        return center + Offset((cos(angle) * r).toFloat(), (sin(angle) * r).toFloat())
+                    }
+                    // Seis láminas que giran y dejan un hueco hexagonal cada vez menor
+                    for (i in 0 until 6) {
+                        val a = point(i, radius)
+                        val b = point(i + 1, radius)
+                        val blade = Path().apply {
+                            moveTo(a.x, a.y)
                             lineTo(b.x, b.y)
+                            point(i + 1, far).let { lineTo(it.x, it.y) }
+                            point(i, far).let { lineTo(it.x, it.y) }
                             close()
                         }
-                        val away = (a + b) / 2f - center
-                        val move = away * (t * 0.45f)
-                        translate(move.x, move.y + h * 0.25f * t * t) {
-                            clipPath(piece) { this@drawWithContent.drawContent() }
-                            drawPath(piece, Color.White.copy(alpha = 1f - t),
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                        }
+                        drawPath(blade, if (i % 2 == 0) Color(0xFF101010) else Color(0xFF1D1D1D))
+                        val tail = a + (a - b) * 3f
+                        drawLine(Accent, tail, b, 1.dp.toPx())
                     }
-                    drawRect(Color.White.copy(alpha = (1f - t * 2.5f).coerceIn(0f, 0.9f)))
                 }
             }
-            .clip(Corner)
             .background(Panel)
             .border(1.dp, Accent, Corner)
-            .clickable(enabled = !progress.isRunning) {
+            .clickable(enabled = !closed.isRunning) {
                 scope.launch {
-                    progress.animateTo(1f, tween(180, easing = LinearEasing))
+                    closed.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
                     onClick()
-                    progress.snapTo(0f)
+                    closed.snapTo(0f)
                 }
             }
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.CenterStart
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column {
-            Text(title, color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = Color(0xFFBBBBBB), fontSize = 13.sp, maxLines = 2,
-                lineHeight = 16.sp, overflow = TextOverflow.Ellipsis)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                lineHeight = 18.sp, textAlign = TextAlign.Center)
+            Text(subtitle, color = Color(0xFFBBBBBB), fontSize = 11.sp, maxLines = 2,
+                lineHeight = 13.sp, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+// Botón de red social: los tres miden lo mismo y cada uno lleva su color
+@Composable
+fun BrandButton(text: String, brush: Brush, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(50.dp).clip(Corner).background(brush).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

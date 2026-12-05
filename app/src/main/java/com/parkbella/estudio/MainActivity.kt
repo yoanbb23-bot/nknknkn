@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -168,7 +170,7 @@ fun App() {
     Scaffold(
         containerColor = Color.Transparent,
         floatingActionButton = {
-            if (screen != "camera" && screen != "notes" && screen != "codes") ExtendedFloatingActionButton(
+            if (screen !in listOf("home", "camera", "notes", "codes")) ExtendedFloatingActionButton(
                 onClick = {
                     openWhatsApp(
                         context,
@@ -206,86 +208,43 @@ fun App() {
 
 @Composable
 fun HomeScreen(onNavigate: (String) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    val context = LocalContext.current
+    val cards = galleries.map { Triple(it.title, it.subtitle, it.key) } + listOf(
+        Triple("Paquetes y Precios", "El paquete ideal", "packages"),
+        Triple("Códigos de Cuba", "Saldo, *99 y planes", "codes"),
+        Triple("Cámara Pro", "Belleza, HDR y video", "camera"),
+        Triple("Mis notas", "Sobre tu paquete", "notes")
+    )
+    // Todo se reparte en el alto disponible, sin deslizar
+    Column(
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        item {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "PARK BELLA",
-                    color = Gold,
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 6.sp
-                )
-                Text(
-                    "ESTUDIO",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    letterSpacing = 12.sp
-                )
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.4f)
-                        .height(2.dp)
-                        .background(Gold)
-                )
-                Spacer(Modifier.height(24.dp))
-            }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("PARK BELLA", color = Gold, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
+            Text("ESTUDIO", color = Color.White, fontSize = 14.sp, letterSpacing = 10.sp)
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth(0.4f).height(2.dp).background(Gold))
         }
-        items(galleries) { g ->
-            ShatterCard(g.title, g.subtitle) { onNavigate(g.key) }
-        }
-        item {
-            ShatterCard("Paquetes y Precios", "Encuentra el paquete ideal") { onNavigate("packages") }
-        }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShatterCard("Cámara Pro", "Belleza, HDR y video", Modifier.weight(1f)) { onNavigate("camera") }
-                ShatterCard("Mis notas", "Sobre tu paquete", Modifier.weight(1f)) { onNavigate("notes") }
-            }
-        }
-        item {
-            ShatterCard("Códigos de Cuba", "Saldo, *99, planes y más") { onNavigate("codes") }
-        }
-        item {
-            val context = LocalContext.current
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(10.dp))
-                Text("SÍGUENOS", color = Gold, fontSize = 14.sp, letterSpacing = 4.sp)
-                Spacer(Modifier.height(10.dp))
-                SocialButton("Instagram · @parkbellaestudios") {
-                    openUrl(context, INSTAGRAM_ESTUDIO_URL)
-                }
-                Spacer(Modifier.height(8.dp))
-                SocialButton("Facebook · Obdulia Carratalá") {
-                    openUrl(context, FACEBOOK_URL)
+        cards.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (title, subtitle, key) ->
+                    ApertureCard(title, subtitle, Modifier.weight(1f).fillMaxHeight()) { onNavigate(key) }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun SocialButton(text: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(Corner)
-            .background(CardColor)
-            .border(1.dp, Gold, Corner)
-            .clickable { onClick() }
-            .height(48.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = Color.White, fontSize = 15.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BrandButton("Instagram", Brush.linearGradient(listOf(
+                Color(0xFF515BD4), Color(0xFF8134AF), Color(0xFFDD2A7B), Color(0xFFF58529)
+            )), Modifier.weight(1f)) { openUrl(context, INSTAGRAM_ESTUDIO_URL) }
+            BrandButton("Facebook", SolidColor(Color(0xFF1877F2)), Modifier.weight(1f)) {
+                openUrl(context, FACEBOOK_URL)
+            }
+            BrandButton("WhatsApp", SolidColor(Color(0xFF25D366)), Modifier.weight(1f)) {
+                openWhatsApp(context, "Hola Park Bella Estudio, quisiera información sobre sus sesiones de fotos.")
+            }
+        }
     }
 }
 

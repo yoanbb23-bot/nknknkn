@@ -1,5 +1,26 @@
 package com.parkbella.estudio
 
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.telephony.TelephonyManager
+import android.os.Looper
+import android.os.Handler
+import android.os.Build
+import android.content.pm.PackageManager
+import android.annotation.SuppressLint
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -66,78 +87,139 @@ fun NotesScreen(onBack: () -> Unit) {
 }
 
 private val cubaCodes = listOf(
-    "Saldo y consultas" to listOf(
-        "Consultar saldo" to "*222#",
-        "Consultar bonos" to "*222*266#",
-        "Consultar datos móviles" to "*222*328#",
-        "Estado del plan de voz" to "*222*869#",
-        "Estado del plan de SMS" to "*222*767#",
-        "Estado del Plan Amigos" to "*222*264#",
-        "Límite de recarga mensual" to "*222*732#"
-    ),
-    "Planes, recargas y saldo" to listOf(
-        "Comprar planes" to "*133#",
-        "Transferir o adelantar saldo" to "*234#",
-        "Recargar con cupón" to "*666"
-    ),
-    "Atención y emergencias" to listOf(
-        "Atención al cliente móvil" to "*2266",
-        "Buzón de voz" to "*123",
-        "Ambulancia" to "104",
-        "Bomberos" to "105",
-        "Policía" to "106"
-    ),
-    "Llamadas y teléfono" to listOf(
-        "Activar llamada en espera" to "*43#",
-        "Desactivar llamada en espera" to "#43#",
-        "Quitar desvío de llamadas" to "#21#",
-        "Ver IMEI" to "*#06#"
-    )
+    "Saldo" to "*222#",
+    "Bonos" to "*222*266#",
+    "Datos" to "*222*328#",
+    "Plan de voz" to "*222*869#",
+    "Plan SMS" to "*222*767#",
+    "Plan Amigos" to "*222*264#",
+    "Límite recarga" to "*222*732#",
+    "Comprar planes" to "*133#",
+    "Transferir saldo" to "*234#",
+    "Recargar cupón" to "*666",
+    "Atención cliente" to "*2266",
+    "Buzón de voz" to "*123",
+    "Ambulancia" to "104",
+    "Bomberos" to "105",
+    "Policía" to "106",
+    "Activar espera" to "*43#",
+    "Quitar espera" to "#43#",
+    "Quitar desvío" to "#21#",
+    "Ver IMEI" to "*#06#"
 )
 
-private fun dial(context: Context, code: String) {
+private fun message(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+private fun open(context: Context, action: String, code: String) {
     try {
-        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(code))))
+        context.startActivity(Intent(action, Uri.parse("tel:" + Uri.encode(code))))
     } catch (e: Exception) {
-        Toast.makeText(context, "No se pudo abrir el teléfono", Toast.LENGTH_SHORT).show()
+        message(context, "No se pudo ejecutar el código")
     }
+}
+
+// Las consultas *222 muestran la respuesta dentro de la app (Android 8 o superior).
+// El resto se ejecuta directamente; los menús aparecen en una ventana sobre la app.
+@SuppressLint("MissingPermission")
+private fun run(context: Context, code: String, onReply: (String?) -> Unit) {
+    if (code.startsWith("*222") && Build.VERSION.SDK_INT >= 26) {
+        try {
+            val phone = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            onReply("Consultando...")
+            phone.sendUssdRequest(code, object : TelephonyManager.UssdResponseCallback() {
+                override fun onReceiveUssdResponse(t: TelephonyManager, request: String, response: CharSequence) {
+                    onReply(response.toString())
+                }
+
+                override fun onReceiveUssdResponseFailed(t: TelephonyManager, request: String, failureCode: Int) {
+                    onReply(null)
+                    open(context, Intent.ACTION_CALL, code)
+                }
+            }, Handler(Looper.getMainLooper()))
+            return
+        } catch (e: Exception) {
+            onReply(null)
+        }
+    }
+    open(context, Intent.ACTION_CALL, code)
 }
 
 @Composable
 fun CodesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var number by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var reply by remember { mutableStateOf<String?>(null) }
     val clean = number.filter { it.isDigit() }
+
+    val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val code = pending
+        pending = null
+        if (code != null) {
+            if (ok) run(context, code) { reply = it }
+            else message(context, "Sin el permiso de llamadas no se puede ejecutar aquí")
+        }
+    }
+
+    fun execute(code: String) {
+        // Android no deja que una app marque sola emergencias ni muestre el IMEI
+        if (code in listOf("104", "105", "106", "*#06#")) open(context, Intent.ACTION_DIAL, code)
+        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) run(context, code) { reply = it }
+        else {
+            pending = code
+            askCall.launch(Manifest.permission.CALL_PHONE)
+        }
+    }
+
+    reply?.let { text ->
+        AlertDialog(
+            onDismissRequest = { reply = null },
+            shape = Corner,
+            title = { Text("Respuesta") },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { reply = null }) { Text("Cerrar") } }
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Códigos de Cuba", onBack)
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = number,
-                        onValueChange = { number = it },
-                        label = { Text("Número de teléfono") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        shape = Corner,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    AppButton("Llamar con *99 (paga quien recibe)", Modifier.fillMaxWidth(), enabled = clean.isNotEmpty()) {
-                        dial(context, "*99$clean")
-                    }
-                    AppButton("Llamar ocultando mi número", Modifier.fillMaxWidth(), enabled = clean.isNotEmpty()) {
-                        dial(context, "#31#$clean")
-                    }
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = number,
+                onValueChange = { number = it },
+                placeholder = { Text("Número de teléfono") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                shape = Corner,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppButton("Llamar con *99", Modifier.weight(1f), enabled = clean.isNotEmpty()) {
+                    execute("*99$clean")
+                }
+                AppButton("Llamar oculto", Modifier.weight(1f), enabled = clean.isNotEmpty()) {
+                    execute("#31#$clean")
                 }
             }
-            cubaCodes.forEach { (section, codes) ->
-                item { Text(section, color = Color(0xFFD4AF37), fontSize = 17.sp) }
-                items(codes) { (title, code) ->
-                    MenuCard(title, code) { dial(context, code) }
+            // Cuadrícula de 3 columnas que ocupa justo el alto que queda
+            cubaCodes.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (title, code) ->
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clip(Corner).background(Color(0xEE151515))
+                                .border(1.dp, Color(0xFFD4AF37), Corner).clickable { execute(code) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(title, color = Color(0xFFD4AF37), fontSize = 12.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                            Text(code, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
