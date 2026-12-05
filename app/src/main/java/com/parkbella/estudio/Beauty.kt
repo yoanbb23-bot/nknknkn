@@ -114,8 +114,6 @@ class Retoucher(private val source: Bitmap) {
                 var b = b0.toFloat()
 
                 // Detección de tonos de piel (sirve para pieles claras y oscuras)
-                val cb = 128f - 0.169f * r0 - 0.331f * g0 + 0.5f * b0
-                val cr = 128f + 0.5f * r0 - 0.419f * g0 - 0.081f * b0
                 // En Porcelana el color se mide en la imagen suavizada para que no haya cortes
                 val c = if (mask != null) blurred[i] else p
                 val rc = (c shr 16) and 255

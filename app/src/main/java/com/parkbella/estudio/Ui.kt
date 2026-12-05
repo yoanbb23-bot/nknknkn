@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 val Corner = RoundedCornerShape(6.dp)
@@ -76,7 +77,7 @@ fun ApertureCard(title: String, subtitle: String, modifier: Modifier = Modifier,
                 if (t > 0f) {
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val far = size.width + size.height
-                    val radius = (size.getDistance() / 2f) * 1.16f * (1f - t)
+                    val radius = (hypot(size.width, size.height) / 2f) * 1.16f * (1f - t)
                     fun point(i: Int, r: Float): Offset {
                         val angle = Math.toRadians(i * 60.0 + t * 70.0)
                         return center + Offset((cos(angle) * r).toFloat(), (sin(angle) * r).toFloat())
