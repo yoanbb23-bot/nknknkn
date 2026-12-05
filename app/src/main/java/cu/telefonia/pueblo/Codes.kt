@@ -1,0 +1,37 @@
+package cu.telefonia.pueblo
+
+import androidx.compose.ui.graphics.Color
+
+val Night = Color(0xFF0A1020)
+val Card = Color(0xFF141D33)
+val Mint = Color(0xFF3EE0C5)
+val Sun = Color(0xFFF4C968)
+val Sky = Color(0xFF6FB6FF)
+val Coral = Color(0xFFFF8E7E)
+val Soft = Color(0xFF9AA8C4)
+
+data class Code(val title: String, val code: String, val icon: String, val color: Color)
+
+val cubaCodes = listOf(
+    Code("Saldo", "*222#", "coin", Mint),
+    Code("Bonos", "*222*266#", "gift", Mint),
+    Code("Datos", "*222*328#", "signal", Mint),
+    Code("Plan de voz", "*222*869#", "phone", Mint),
+    Code("Plan SMS", "*222*767#", "mail", Mint),
+    Code("Plan Amigos", "*222*264#", "familia", Mint),
+    Code("Límite recarga", "*222*732#", "codes", Mint),
+    Code("Comprar planes", "*133#", "codes", Sun),
+    Code("Transferir saldo", "*234#", "coin", Sun),
+    Code("Recargar cupón", "*666", "gift", Sun),
+    Code("Atención cliente", "*2266", "chat", Sky),
+    Code("Buzón de voz", "*123", "mail", Sky),
+    Code("Activar espera", "*43#", "phone", Coral),
+    Code("Quitar espera", "#43#", "phone", Coral),
+    Code("Quitar desvío", "#21#", "phone", Coral)
+)
+
+// Deja solo las cifras y quita el prefijo de Cuba (+53) si viene incluido
+fun cleanNumber(text: String): String {
+    val digits = text.filter { it in '0'..'9' }
+    return if (digits.length == 10 && digits.startsWith("53")) digits.drop(2) else digits
+}

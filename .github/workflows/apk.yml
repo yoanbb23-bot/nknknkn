@@ -1,0 +1,29 @@
+name: Compilar APK Telefonia del Pueblo
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      # Conserva la misma firma para poder actualizar sin desinstalar
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: firma-telefonia-v1
+      - run: gradle assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TelefoniaDelPueblo-apk
+          path: app/build/outputs/apk/release/app-release.apk
+      - name: Publicar APK en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk TelefoniaDelPueblo.apk
+          gh release create "telefonia-${{ github.run_number }}-${{ github.run_id }}" TelefoniaDelPueblo.apk --target "$GITHUB_SHA" --title "Telefonía del Pueblo" --notes "APK de Telefonía del Pueblo" --latest=false
