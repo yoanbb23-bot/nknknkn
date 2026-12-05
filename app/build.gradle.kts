@@ -16,6 +16,12 @@ android {
         versionName = "2.0"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("FIRMA")?.let { storeFile = file(it) }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

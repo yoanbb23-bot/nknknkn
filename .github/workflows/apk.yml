@@ -14,8 +14,13 @@ jobs:
       # Conserva la misma firma para poder actualizar sin desinstalar
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: firma-telefonia-v1
+          path: ~/firma
+          key: firma-telefonia-v2
+      - name: Crear la firma si no existe
+        run: |
+          mkdir -p ~/firma
+          test -f ~/firma/telefonia.keystore || keytool -genkeypair -keystore ~/firma/telefonia.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Telefonia del Pueblo"
+          echo "FIRMA=$HOME/firma/telefonia.keystore" >> "$GITHUB_ENV"
       - run: gradle testReleaseUnitTest --no-daemon
       - run: gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
