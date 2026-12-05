@@ -63,14 +63,38 @@ class MainActivity : ComponentActivity() {
                     surface = Card, surfaceContainerHigh = Card
                 )
             ) {
-                Surface(Modifier.fillMaxSize(), color = Night) { Home() }
+                Surface(Modifier.fillMaxSize(), color = Night) { App() }
             }
         }
     }
 }
 
 @Composable
-private fun Home() {
+private fun App() {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val focus = LocalFocusManager.current
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF14264A), Night, Night)))
+            // El teclado solo empuja la pantalla de Nauta; la cuadrícula de códigos no se encoge
+            .then(if (tab == 1) Modifier.safeDrawingPadding() else Modifier.systemBarsPadding())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (tab == 0) Home(Modifier.weight(1f)) else NautaScreen(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Códigos", "Nauta Hogar").forEachIndexed { index, name ->
+                CallButton(name, Sky, true, Modifier.weight(1f), selected = tab == index) {
+                    focus.clearFocus()
+                    tab = index
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Home(modifier: Modifier) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var number by rememberSaveable { mutableStateOf("") }
@@ -147,10 +171,7 @@ private fun Home() {
     }
 
     Column(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF14264A), Night, Night)))
-            .safeDrawingPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -183,12 +204,16 @@ private fun Home() {
 }
 
 @Composable
-private fun CallButton(text: String, color: Color, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun CallButton(
+    text: String, color: Color, enabled: Boolean, modifier: Modifier,
+    selected: Boolean = true, onClick: () -> Unit
+) {
     Button(
         onClick = onClick, enabled = enabled, modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(23.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = color, contentColor = Night,
+            containerColor = if (selected) color else Card,
+            contentColor = if (selected) Night else Color.White,
             disabledContainerColor = Card, disabledContentColor = Soft
         ),
         contentPadding = PaddingValues(horizontal = 6.dp)

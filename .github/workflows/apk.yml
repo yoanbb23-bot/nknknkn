@@ -16,6 +16,7 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: firma-telefonia-v1
+      - run: gradle testReleaseUnitTest --no-daemon
       - run: gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
