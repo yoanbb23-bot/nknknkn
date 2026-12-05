@@ -12,13 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,8 +48,8 @@ private fun Title(face: Typeface) {
     val glow = if (IsLight) Sky.toArgb() else android.graphics.Color.WHITE
     val gold = Sun.toArgb()
 
-    Canvas(Modifier.fillMaxWidth().height(54.dp)) {
-        val text = "Telefonía del Pueblo"
+    Canvas(Modifier.fillMaxWidth().height(60.dp)) {
+        val text = "Cub.Mobile"
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = size.height * 0.68f }
         val width = paint.measureText(text)
         val path = Path()
@@ -99,8 +97,6 @@ fun ElegantHeader() {
     val f = fonts()
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(1100, delayMillis = 900, easing = FastOutSlowInEasing)) }
-    val loop = rememberInfiniteTransition(label = "firma")
-    val move by loop.animateFloat(0f, 900f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Reverse), label = "firma")
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Title(f.script)
@@ -109,20 +105,6 @@ fun ElegantHeader() {
             color = Soft, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
             fontFamily = FontFamily(f.text),
             modifier = Modifier.graphicsLayer { alpha = appear.value; translationY = (1f - appear.value) * 24f }
-        )
-        Text(
-            "Desarrollada por Yoan Jesús Blanco Betancourt",
-            style = TextStyle(
-                brush = Brush.linearGradient(
-                    listOf(Sun, Mint, Sun),
-                    start = androidx.compose.ui.geometry.Offset(move, 0f),
-                    end = androidx.compose.ui.geometry.Offset(move + 350f, 60f),
-                    tileMode = androidx.compose.ui.graphics.TileMode.Mirror
-                ),
-                fontFamily = FontFamily(f.signature), fontSize = 18.sp, textAlign = TextAlign.Center
-            ),
-            maxLines = 1,
-            modifier = Modifier.graphicsLayer { alpha = appear.value; scaleX = 0.8f + 0.2f * appear.value; scaleY = scaleX }
         )
     }
 }

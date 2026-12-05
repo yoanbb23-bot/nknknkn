@@ -32,20 +32,69 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.unit.Dp
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
-fun LineIcon(name: String, color: Color, modifier: Modifier) {
+fun LineIcon(name: String, color: Color, modifier: Modifier, progress: () -> Float = { 1f }) {
     val strokes = remember(name) {
         drawings.getValue(name).split("M").filter { it.isNotBlank() }
             .map { PathParser().parsePathString("M$it").toPath() }
     }
+    // Cada dibujo se centra según su contorno para que todos se vean del mismo tamaño
+    val bounds = remember(name) {
+        strokes.map { it.getBounds() }.reduce { a, b ->
+            Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
+        }
+    }
     Canvas(modifier) {
-        val side = minOf(size.width, size.height)
-        translate((size.width - side) / 2f, (size.height - side) / 2f) {
-            scale(side / 100f, Offset.Zero) {
-                strokes.forEach { drawPath(it, color, style = Stroke(5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+        val factor = minOf(size.width, size.height) / (maxOf(bounds.width, bounds.height) + 7f)
+        val drawn = progress()
+        translate(size.width / 2f - bounds.center.x * factor, size.height / 2f - bounds.center.y * factor) {
+            scale(factor, Offset.Zero) {
+                val line = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                strokes.forEach {
+                    if (drawn >= 1f) drawPath(it, color, style = line) else {
+                        drawPath(it, color.copy(alpha = 0.25f), style = line)
+                        val measure = PathMeasure()
+                        measure.setPath(it, false)
+                        val part = Path()
+                        measure.getSegment(0f, measure.length * drawn, part, true)
+                        drawPath(part, color, style = line)
+                    }
+                }
             }
         }
+    }
+}
+
+// Icono dentro de un círculo con halo que late, flota y vuelve a trazarse
+@Composable
+fun AnimatedBadge(name: String, color: Color, index: Int, size: Dp) {
+    val loop = rememberInfiniteTransition(label = "icono")
+    val time = loop.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "ciclo")
+    fun phase() = (time.value + index * 0.13f) % 1f
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val p = phase()
+            val radius = this.size.minDimension / 2f
+            drawCircle(color.copy(alpha = 0.18f), radius * 0.9f)
+            drawCircle(color.copy(alpha = 0.5f * (1f - p)), radius * (0.8f + 0.2f * p), style = Stroke(1.5.dp.toPx()))
+        }
+        LineIcon(
+            name, color,
+            Modifier.size(size * 0.58f).graphicsLayer {
+                val wave = sin(phase() * 2f * PI.toFloat())
+                translationY = wave * 2.dp.toPx()
+                rotationZ = wave * 4f
+                scaleX = 1f + 0.05f * wave
+                scaleY = scaleX
+            }
+        ) { (phase() / 0.3f).coerceAtMost(1f) }
     }
 }
 
@@ -91,9 +140,7 @@ fun PlansDialog(onClose: () -> Unit, onBuy: (String) -> Unit) {
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(color.copy(alpha = 0.22f)).padding(9.dp)) {
-                        LineIcon(planLooks[index % planLooks.size], color, Modifier.fillMaxSize())
-                    }
+                    AnimatedBadge(planLooks[index % planLooks.size], color, index, 52.dp)
                     Text(name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
                     Text("›", color = color, fontSize = 26.sp)
@@ -159,6 +206,8 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = onBack) { Text("‹ Volver", color = Mint) }
         ElegantHeader()
+        Text(License.state.text, color = Mint, fontSize = 13.sp)
+        ContactCard()
         Text("Programas usados en su desarrollo", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         tools.forEachIndexed { index, (name, detail, icon) ->
             val shape = RoundedCornerShape(18.dp)
@@ -174,6 +223,6 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(70.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }

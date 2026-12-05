@@ -62,6 +62,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
+        License.check(applicationContext)
         Overlay.check(this)
         Overlay.sync(applicationContext)
     }
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Settings.load(applicationContext)
+        License.check(applicationContext)
         Overlay.check(this)
         Nauta.restore(applicationContext)
         setContent {
@@ -91,8 +93,14 @@ class MainActivity : ComponentActivity() {
                 }
                 window.decorView.setBackgroundColor(Night.toArgb())
             }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    License.check(applicationContext)
+                    delay(30_000)
+                }
+            }
             MaterialTheme(colorScheme = scheme) {
-                Surface(Modifier.fillMaxSize(), color = Night) { App() }
+                Surface(Modifier.fillMaxSize(), color = Night) { if (License.state.active) App() else LockScreen() }
             }
         }
     }
@@ -136,7 +144,6 @@ private fun App() {
             }
         }
         if (!typing) {
-            WhatsAppBubble()
             SessionWindow()
         }
     }
@@ -233,19 +240,26 @@ private fun Home(modifier: Modifier) {
         modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ElegantHeader()
-        // Cuadrícula de 3 columnas; se oculta mientras se escribe el número
-        if (typing) Spacer(Modifier.weight(1f))
-        else cubaCodes.chunked(3).forEachIndexed { line, row ->
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { item ->
-                    CodeTile(item, entrance(line + row.indexOf(item)).weight(1f).fillMaxHeight()) {
-                        if (item.code == "*133#") {
-                            focus.clearFocus()
-                            plans = true
-                        } else execute(item.code)
+        // Cabecera, códigos y datos se deslizan; el marcador queda fijo abajo
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (!typing) {
+                ElegantHeader()
+                cubaCodes.chunked(3).forEachIndexed { line, row ->
+                    Row(Modifier.fillMaxWidth().height(122.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEachIndexed { column, item ->
+                            CodeTile(item, line * 3 + column, entrance(line + column).weight(1f).fillMaxHeight()) {
+                                if (item.code == "*133#") {
+                                    focus.clearFocus()
+                                    plans = true
+                                } else execute(item.code)
+                            }
+                        }
                     }
                 }
+                ContactCard()
             }
         }
         OutlinedTextField(
@@ -261,7 +275,6 @@ private fun Home(modifier: Modifier) {
             CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
             CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
         }
-        if (!typing) Spacer(Modifier.height(52.dp))
     }
 }
 
@@ -285,45 +298,26 @@ private fun CallButton(
 }
 
 @Composable
-private fun CodeTile(item: Code, modifier: Modifier, onClick: () -> Unit) {
-    val strokes = remember(item.icon) {
-        drawings.getValue(item.icon).split("M").filter { it.isNotBlank() }
-            .map { PathParser().parsePathString("M$it").toPath() }
-    }
-    val intro = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { intro.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
+private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val zoom by animateFloatAsState(if (pressed) 0.94f else 1f, label = "pulso")
-    val shape = RoundedCornerShape(18.dp)
+    val zoom by animateFloatAsState(if (pressed) 0.92f else 1f, label = "pulso")
+    val shape = RoundedCornerShape(22.dp)
 
     Column(
         modifier
             .graphicsLayer { scaleX = zoom; scaleY = zoom }
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(item.color.copy(alpha = 0.16f), Card)))
-            .border(1.dp, item.color.copy(alpha = if (pressed) 0.9f else 0.28f), shape)
+            .background(Brush.verticalGradient(listOf(item.color.copy(alpha = 0.20f), Card)))
+            .border(1.dp, item.color.copy(alpha = if (pressed) 0.9f else 0.35f), shape)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Canvas(Modifier.weight(1f).fillMaxWidth().padding(2.dp)) {
-            val side = minOf(size.width, size.height)
-            translate((size.width - side) / 2f, (size.height - side) / 2f) {
-                scale(side / 100f, Offset.Zero) {
-                    val line = Stroke(4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    for (path in strokes) {
-                        val measure = PathMeasure()
-                        measure.setPath(path, false)
-                        val part = Path()
-                        measure.getSegment(0f, measure.length * intro.value, part, true)
-                        drawPath(part, item.color, style = line)
-                    }
-                }
-            }
-        }
+        AnimatedBadge(item.icon, item.color, index, 70.dp)
         Text(item.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (item.code != "*133#") Text(item.code, color = Soft, fontSize = 10.sp, maxLines = 1)
+        Text(if (item.code == "*133#") "Ver opciones" else item.code, color = Soft, fontSize = 10.sp, maxLines = 1)
     }
 }

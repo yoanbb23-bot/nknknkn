@@ -54,7 +54,9 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit) {
         if (!Overlay.allowed) TextButton(onClick = { Overlay.askPermission(context) }) {
             Text("Permitir que se vea sobre otras aplicaciones", color = Sun)
         }
-        Spacer(Modifier.height(70.dp))
+        Text("Licencia", color = Soft)
+        Text(License.state.text, color = Ink)
+        LicenseForm()
     }
 }
 

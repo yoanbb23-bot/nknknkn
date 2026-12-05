@@ -118,7 +118,7 @@ class FloatingService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0
         )
-        val notice = builder.setSmallIcon(R.drawable.ic_launcher).setContentTitle("Sesión Nauta Hogar activa")
+        val notice = builder.setSmallIcon(R.drawable.ic_notify).setContentTitle("Sesión Nauta Hogar activa")
             .setContentIntent(open).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, notice)

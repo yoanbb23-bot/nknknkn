@@ -1,13 +1,5 @@
 package cu.telefonia.pueblo
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,49 +27,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
-
-private fun openWhatsApp(context: Context) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5352566561")))
-    } catch (e: Exception) {
-        Toast.makeText(context, "WhatsApp: +53 52566561", Toast.LENGTH_LONG).show()
-    }
-}
-
-// Icono flotante siempre visible: se balancea suavemente y se puede arrastrar
-@Composable
-fun BoxScope.WhatsAppBubble() {
-    val context = LocalContext.current
-    var x by rememberSaveable { mutableStateOf(0f) }
-    var y by rememberSaveable { mutableStateOf(0f) }
-    var area by remember { mutableStateOf(IntSize.Zero) }
-    val loop = rememberInfiniteTransition(label = "whatsapp")
-    val wave by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "vaivén")
-
-    Box(Modifier.matchParentSize().onSizeChanged { area = it }) {
-        Box(
-            Modifier.align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 8.dp)
-                .offset { IntOffset(x.roundToInt(), (y - wave * 5.dp.toPx()).roundToInt()) }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        x = (x + drag.x).coerceIn(-area.width * 0.82f, 0f)
-                        y = (y + drag.y).coerceIn(-area.height * 0.85f, 0f)
-                    }
-                }
-                .size(50.dp)
-                .shadow(8.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF4BE07A), Color(0xFF12804A))))
-                .clickable(onClickLabel = "Escribir por WhatsApp") { openWhatsApp(context) },
-            contentAlignment = Alignment.Center
-        ) {
-            LineIcon("chat", Color.White, Modifier.size(34.dp))
-            LineIcon("phone", Color.White, Modifier.padding(bottom = 3.dp).size(14.dp))
-        }
-    }
-}
 
 // Ventanita de la sesión Nauta: se arrastra, se minimiza y se cierra
 @Composable

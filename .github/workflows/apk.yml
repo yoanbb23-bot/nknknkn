@@ -28,15 +28,18 @@ jobs:
           curl -fsSL --retry 3 -o app/src/main/assets/script.ttf $G/apache/satisfy/Satisfy-Regular.ttf
           curl -fsSL --retry 3 -o app/src/main/assets/firma.ttf $G/ofl/greatvibes/GreatVibes-Regular.ttf
           curl -fsSL --retry 3 -o app/src/main/assets/texto.ttf $G/ofl/marcellus/Marcellus-Regular.ttf
-      - run: gradle testReleaseUnitTest --no-daemon
+      - run: gradle :app:testReleaseUnitTest --no-daemon
       - run: gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: TelefoniaDelPueblo-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: CubMobile-apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            generador/build/outputs/apk/release/generador-release.apk
       - name: Publicar APK en Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk TelefoniaDelPueblo.apk
-          gh release create "telefonia-${{ github.run_number }}-${{ github.run_id }}" TelefoniaDelPueblo.apk --target "$GITHUB_SHA" --title "Telefonía del Pueblo" --notes "APK de Telefonía del Pueblo" --latest=false
+          cp app/build/outputs/apk/release/app-release.apk CubMobile.apk
+          cp generador/build/outputs/apk/release/generador-release.apk CubMobile-Licencias.apk
+          gh release create "telefonia-${{ github.run_number }}-${{ github.run_id }}" CubMobile.apk CubMobile-Licencias.apk --target "$GITHUB_SHA" --title "Cub.Mobile" --notes "APK de Cub.Mobile y generador de licencias" --latest=false
