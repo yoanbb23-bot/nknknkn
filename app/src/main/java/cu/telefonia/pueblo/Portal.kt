@@ -43,7 +43,7 @@ fun loginForm(html: String): Map<String, String>? {
 fun alertText(html: String): String? =
     Regex("""alert\(\s*(["'])(.+?)\1\s*\)""").findAll(html).lastOrNull()?.groupValues?.get(2)
 
-class Portal(private val transport: Transport) {
+class Portal(private val transport: Transport, private val pause: (Long) -> Unit = { Thread.sleep(it) }) {
     // Sigue las redirecciones a mano y solo dentro del portal, para no enviar datos a otro sitio
     private fun request(url: String, form: String?): Pair<String, Response> {
         var address = url
@@ -65,10 +65,27 @@ class Portal(private val transport: Transport) {
         throw PortalError("El portal redirigió demasiadas veces")
     }
 
+    // Justo después de cerrar sesión el portal puede tardar en volver a entregar el formulario.
+    // Solo se reintenta esta lectura: la contraseña nunca se envía dos veces.
+    private fun form(): Map<String, String> {
+        var failure: Exception? = null
+        for (attempt in 1..4) {
+            try {
+                loginForm(request(PORTAL, null).second.body)?.let { return it }
+                failure = null
+            } catch (e: java.io.IOException) {
+                failure = e
+            } catch (e: PortalError) {
+                failure = e
+            }
+            if (attempt < 4) pause(attempt * 1500L)
+        }
+        throw failure
+            ?: PortalError("No se encontró el formulario. Compruebe que está en su red Nauta Hogar y sin sesión abierta")
+    }
+
     fun login(username: String, password: String): Session {
-        val page = request(PORTAL, null).second.body
-        val fields = loginForm(page)
-            ?: throw PortalError("No se encontró el formulario. Compruebe que está en su red Nauta Hogar y sin sesión abierta")
+        val fields = form()
         val (url, response) = request(
             PORTAL + "LoginServlet",
             encode(fields + mapOf("username" to username, "password" to password))

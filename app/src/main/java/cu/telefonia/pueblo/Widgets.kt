@@ -117,7 +117,10 @@ fun entrance(index: Int): Modifier {
 private val planLooks = listOf("signal", "phone", "mail", "familia", "codes")
 
 @Composable
-fun PlansDialog(onClose: () -> Unit, onBuy: (String) -> Unit) {
+fun PlansDialog(
+    onClose: () -> Unit, title: String = "Comprar planes",
+    options: List<Pair<String, String>> = planShortcuts, onBuy: (String) -> Unit
+) {
     Dialog(onDismissRequest = onClose) {
         val outer = RoundedCornerShape(28.dp)
         Column(
@@ -127,9 +130,9 @@ fun PlansDialog(onClose: () -> Unit, onBuy: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Comprar planes", color = Ink, fontSize = 30.sp, fontFamily = FontFamily(fonts().script))
+            Text(title, color = Ink, fontSize = 30.sp, fontFamily = FontFamily(fonts().script))
             val colors = listOf(Mint, Sun, Sky, Coral, Mint)
-            planShortcuts.forEachIndexed { index, (name, code) ->
+            options.forEachIndexed { index, (name, code) ->
                 val shape = RoundedCornerShape(20.dp)
                 val color = colors[index % colors.size]
                 Row(

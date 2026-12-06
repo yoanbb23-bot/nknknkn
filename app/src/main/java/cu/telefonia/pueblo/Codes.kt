@@ -4,8 +4,14 @@ import androidx.compose.ui.graphics.Color
 
 data class Code(val title: String, val code: String, val icon: String, val color: Color)
 
+const val NETWORK_INFO = "red"
+const val NETWORK_MODE = "modo"
+const val WAITING = "espera"
+
 val cubaCodes get() = listOf(
     Code("Saldo", "*222#", "coin", Mint),
+    Code("Mi red", NETWORK_INFO, "antena", Sky),
+    Code("Cambiar red", NETWORK_MODE, "cambio", Sky),
     Code("Bonos", "*222*266#", "gift", Mint),
     Code("Datos", "*222*328#", "signal", Mint),
     Code("Plan de voz", "*222*869#", "phone", Mint),
@@ -17,10 +23,21 @@ val cubaCodes get() = listOf(
     Code("Recargar cupón", "*666", "gift", Sun),
     Code("Atención cliente", "*2266", "chat", Sky),
     Code("Buzón de voz", "*123", "mail", Sky),
-    Code("Activar espera", "*43#", "phone", Coral),
-    Code("Quitar espera", "#43#", "phone", Coral),
-    Code("Quitar desvío", "#21#", "phone", Coral)
+    Code("Espera y desvío", WAITING, "phone", Coral)
 )
+
+val waitingShortcuts = listOf(
+    "Activar llamada en espera" to "*43#",
+    "Quitar llamada en espera" to "#43#",
+    "Quitar desvío de llamadas" to "#21#"
+)
+
+fun subtitle(code: String) = when (code) {
+    "*133#", WAITING -> "Ver opciones"
+    NETWORK_INFO -> "Señal y torres"
+    NETWORK_MODE -> "2G · 3G · 4G · 5G"
+    else -> code
+}
 
 // Accesos directos del menú de compra
 val planShortcuts = listOf(

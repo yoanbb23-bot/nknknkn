@@ -1,6 +1,7 @@
 package cu.telefonia.pueblo
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -22,7 +23,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -60,6 +64,11 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Shortcut.read(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         License.check(applicationContext)
@@ -73,6 +82,7 @@ class MainActivity : ComponentActivity() {
         License.check(applicationContext)
         Overlay.check(this)
         Nauta.restore(applicationContext)
+        if (savedInstanceState == null) Shortcut.read(intent)
         setContent {
             val scheme = if (IsLight) lightColorScheme(
                 primary = Mint, onPrimary = OnAccent, background = Night, surface = Card,
@@ -121,6 +131,17 @@ private fun App() {
         Overlay.sync(context.applicationContext)
     }
     val pages = rememberSaveableStateHolder()
+    LaunchedEffect(Shortcut.pending) {
+        when (Shortcut.pending) {
+            null -> {}
+            Shortcut.NAUTA -> {
+                Shortcut.done()
+                go(1)
+                Nauta.refresh(context.applicationContext)
+            }
+            else -> go(0) // la pantalla principal ejecuta el código
+        }
+    }
 
     Box(
         Modifier.fillMaxSize()
@@ -128,10 +149,11 @@ private fun App() {
             .safeDrawingPadding()
     ) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             if (!typing) TopBar(tab) { go(it) }
+            if (!typing && !License.state.licensed) LicenseTab()
             Crossfade(tab, Modifier.weight(1f), animationSpec = tween(350), label = "página") { page ->
                 pages.SaveableStateProvider(page) {
                     when (page) {
@@ -156,6 +178,9 @@ private fun keyboardOpen() = WindowInsets.ime.getBottom(LocalDensity.current) > 
 private fun Home(modifier: Modifier) {
     val typing = keyboardOpen()
     var plans by rememberSaveable { mutableStateOf(false) }
+    var waiting by rememberSaveable { mutableStateOf(false) }
+    var networkInfo by rememberSaveable { mutableStateOf(false) }
+    var networkMode by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var number by rememberSaveable { mutableStateOf("") }
@@ -214,10 +239,28 @@ private fun Home(modifier: Modifier) {
         }
     }
 
+    LaunchedEffect(Shortcut.pending) {
+        val code = when (Shortcut.pending) {
+            Shortcut.BALANCE -> "*222#"
+            Shortcut.TRANSFER -> "*234#"
+            else -> null
+        }
+        if (code != null) {
+            Shortcut.done()
+            execute(code)
+        }
+    }
+
     if (plans) PlansDialog(onClose = { plans = false }) {
         plans = false
         execute(it)
     }
+    if (waiting) PlansDialog(onClose = { waiting = false }, title = "Espera y desvío", options = waitingShortcuts) {
+        waiting = false
+        execute(it)
+    }
+    if (networkInfo) NetworkDialog { networkInfo = false }
+    if (networkMode) NetworkModeDialog(onClose = { networkMode = false }) { execute(it) }
 
     asking?.let { code ->
         AlertDialog(
@@ -236,43 +279,58 @@ private fun Home(modifier: Modifier) {
         )
     }
 
-    Column(
-        modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Todo cabe en la pantalla: las filas de códigos se reparten el alto libre
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!typing) {
-                ElegantHeader(compact = true)
+        if (!typing) {
+            ElegantHeader(compact = true)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 cubaCodes.chunked(3).forEachIndexed { line, row ->
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEachIndexed { column, item ->
                             CodeTile(item, line * 3 + column, entrance(line + column).weight(1f).fillMaxHeight()) {
-                                if (item.code == "*133#") {
-                                    focus.clearFocus()
-                                    plans = true
-                                } else execute(item.code)
+                                focus.clearFocus()
+                                when (item.code) {
+                                    "*133#" -> plans = true
+                                    WAITING -> waiting = true
+                                    NETWORK_INFO -> networkInfo = true
+                                    NETWORK_MODE -> networkMode = true
+                                    else -> execute(item.code)
+                                }
                             }
                         }
                     }
                 }
-                ContactCard(compact = true)
             }
-        }
-        OutlinedTextField(
-            value = number,
-            onValueChange = { number = it.take(20) },
-            placeholder = { Text("Número de teléfono", color = Soft) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
+        } else Spacer(Modifier.weight(1f))
+        NumberField(number) { number = it.take(20) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
             CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
         }
+        if (!typing) ContactCard(compact = true)
     }
+}
+
+@Composable
+private fun NumberField(value: String, onChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    BasicTextField(
+        value = value, onValueChange = onChange, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        textStyle = TextStyle(color = Ink, fontSize = 17.sp),
+        cursorBrush = SolidColor(Mint),
+        modifier = Modifier.fillMaxWidth(),
+        decorationBox = { field ->
+            Box(
+                Modifier.fillMaxWidth().height(42.dp).clip(shape).background(Card)
+                    .border(1.dp, Mint.copy(alpha = 0.6f), shape).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) Text("Número de teléfono", color = Soft, fontSize = 15.sp)
+                field()
+            }
+        }
+    )
 }
 
 @Composable
@@ -281,8 +339,8 @@ private fun CallButton(
     selected: Boolean = true, onClick: () -> Unit
 ) {
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.height(46.dp),
-        shape = RoundedCornerShape(23.dp),
+        onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) color else Card,
             contentColor = if (selected) OnAccent else Ink,
@@ -308,19 +366,19 @@ private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> 
             .background(Brush.verticalGradient(listOf(item.color.copy(alpha = 0.20f), Card)))
             .border(1.dp, item.color.copy(alpha = if (pressed) 0.9f else 0.35f), shape)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 2.dp)
     ) {
         // El icono toma el espacio que dejan los dos textos
-        val badge = (maxHeight - 28.dp).coerceIn(0.dp, 70.dp)
+        val badge = (maxHeight - 25.dp).coerceIn(0.dp, 70.dp)
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             if (badge >= 18.dp) AnimatedBadge(item.icon, item.color, index, badge)
-            Text(item.title, color = Ink, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
+            Text(item.title, color = Ink, fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (item.code == "*133#") "Ver opciones" else item.code, color = Soft, fontSize = 10.sp,
+            Text(subtitle(item.code), color = Soft, fontSize = 11.sp,
                 lineHeight = 12.sp, maxLines = 1)
         }
     }

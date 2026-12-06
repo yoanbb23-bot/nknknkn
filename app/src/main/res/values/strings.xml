@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Cub.Mobile</string>
+    <string name="s_saldo">Saldo</string>
+    <string name="l_saldo">Consultar saldo</string>
+    <string name="s_transferir">Transferir</string>
+    <string name="l_transferir">Transferir saldo</string>
+    <string name="s_nauta">Tiempo Nauta</string>
+    <string name="l_nauta">Tiempo disponible de Nauta</string>
 </resources>

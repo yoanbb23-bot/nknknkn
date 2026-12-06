@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:padding="4dp">
+    <TextView android:id="@+id/saldo" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:layout_margin="3dp" android:gravity="center"
+        android:background="@drawable/widget_button" android:textColor="#FFFFFF" android:textSize="13sp"
+        android:textStyle="bold" android:text="@string/s_saldo" />
+    <TextView android:id="@+id/transferir" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:layout_margin="3dp" android:gravity="center"
+        android:background="@drawable/widget_button" android:textColor="#FFFFFF" android:textSize="13sp"
+        android:textStyle="bold" android:text="@string/s_transferir" />
+    <TextView android:id="@+id/nauta" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:layout_margin="3dp" android:gravity="center"
+        android:background="@drawable/widget_button" android:textColor="#FFFFFF" android:textSize="13sp"
+        android:textStyle="bold" android:text="@string/s_nauta" />
+</LinearLayout>

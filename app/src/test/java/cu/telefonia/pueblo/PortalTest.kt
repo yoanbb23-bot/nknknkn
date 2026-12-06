@@ -34,6 +34,16 @@ class PortalTest {
         assertEquals("wlanuserip=10.0.0.2&CSRFHW=abc&username=ana%40nauta.com.cu&password=a%26b", sent[1].second)
     }
 
+    @Test fun retriesTheFormAfterLoggingOut() {
+        val queue = mutableListOf(
+            Response(200, null, "sesión cerrada"),
+            Response(200, null, page),
+            Response(200, null, "ATTRIBUTE_UUID=BEEF")
+        )
+        val s = Portal({ _, _ -> queue.removeAt(0) }, pause = {}).login("a", "b")
+        assertEquals("BEEF", s.uuid)
+    }
+
     @Test fun showsPortalError() {
         val portal = fake(Response(200, null, page), Response(200, null, """<script>alert("Clave incorrecta");</script>"""))
         val error = assertThrows(PortalError::class.java) { portal.login("a", "b") }

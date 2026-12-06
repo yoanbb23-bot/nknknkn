@@ -11,16 +11,16 @@ import java.security.MessageDigest
 
 const val DAY = 86_400_000L
 
-class State(val active: Boolean, val text: String)
+class State(val active: Boolean, val text: String, val licensed: Boolean = false)
 
 // Reglas de la prueba y la activación
 fun evaluate(now: Long, start: Long, lastSeen: Long, expiry: Long?): State {
     val clockBack = now < lastSeen - 2 * 3_600_000L
-    if (expiry == 0L) return State(true, "Licencia permanente")
+    if (expiry == 0L) return State(true, "Licencia permanente", true)
     if (clockBack) return State(false, "La fecha del teléfono está atrasada. Corríjala para continuar")
     if (expiry != null) {
         val days = expiry - now / DAY
-        if (days >= 0) return State(true, "Licencia activa: quedan ${days + 1} días")
+        if (days >= 0) return State(true, "Licencia activa: quedan ${days + 1} días", true)
         return State(false, "Su licencia venció")
     }
     val left = start + DAY - now

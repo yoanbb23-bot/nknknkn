@@ -6,6 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,17 +55,18 @@ fun ContactCard(compact: Boolean = false) {
     val f = fonts()
     val shape = RoundedCornerShape(if (compact) 16.dp else 22.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Sun.copy(alpha = 0.5f), shape).padding(if (compact) 6.dp else 14.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Sun.copy(alpha = 0.5f), shape)
+            .padding(horizontal = if (compact) 6.dp else 14.dp, vertical = if (compact) 3.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 6.dp)
     ) {
-        Text("Desarrollada por", color = Soft, fontSize = if (compact) 9.sp else 12.sp,
-            lineHeight = if (compact) 11.sp else 16.sp, fontFamily = FontFamily(f.text))
-        Text("Yoan Jesús Blanco Betancourt", color = Sun, fontSize = if (compact) 17.sp else 23.sp,
-            lineHeight = if (compact) 20.sp else 28.sp, fontFamily = FontFamily(f.signature),
-            textAlign = TextAlign.Center)
+        Text("Desarrollada por", color = Soft, fontSize = if (compact) 11.sp else 13.sp,
+            lineHeight = if (compact) 12.sp else 17.sp, fontFamily = FontFamily(f.text))
+        Text("Yoan Jesús Blanco Betancourt", color = Sun, fontSize = if (compact) 28.sp else 30.sp,
+            lineHeight = if (compact) 29.sp else 34.sp, fontFamily = FontFamily(f.signature),
+            textAlign = TextAlign.Center, maxLines = if (compact) 1 else 2)
         Text("Contacto: +53 52566561", color = Ink,
-            fontSize = if (compact) 10.sp else 13.sp, lineHeight = if (compact) 12.sp else 18.sp)
+            fontSize = if (compact) 13.sp else 15.sp, lineHeight = if (compact) 15.sp else 20.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Social("WhatsApp", compact, listOf(Color(0xFF1FA855), Color(0xFF12804A)), Modifier.weight(1f)) { openWhatsApp(context) }
             Social("Instagram", compact, listOf(Color(0xFF8134AF), Color(0xFFDD2A7B), Color(0xFFF58529)), Modifier.weight(1f)) {
@@ -69,13 +76,38 @@ fun ContactCard(compact: Boolean = false) {
                 toast(context, "Facebook: disponible pronto")
             }
         }
+        Text("Más funciones serán agregadas próximamente. ¡Manténgase actualizado!", color = Soft,
+            fontSize = 9.sp, lineHeight = 11.sp, textAlign = TextAlign.Center)
     }
+}
+
+// Pestaña flotante con su propio espacio: no tapa botones ni textos y desaparece al activar
+@Composable
+fun LicenseTab() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val loop = rememberInfiniteTransition(label = "licencia")
+    val bob by loop.animateFloat(0.97f, 1.02f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "latido")
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Box(
+            Modifier.graphicsLayer { scaleX = bob; scaleY = bob }.height(26.dp)
+                .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp, topEnd = 4.dp, bottomEnd = 4.dp))
+                .background(Brush.horizontalGradient(listOf(Sun, Mint))).clickable { open = true }
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) { Text("★ Adquirir licencia GRATIS", color = OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Adquirir licencia") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(License.state.text, color = Soft); LicenseForm() } },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Cerrar") } }
+    )
 }
 
 @Composable
 private fun Social(name: String, compact: Boolean, colors: List<Color>, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(if (compact) 30.dp else 44.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(colors)).clickable(onClick = onClick),
+        modifier.height(if (compact) 28.dp else 44.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(colors)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
 }

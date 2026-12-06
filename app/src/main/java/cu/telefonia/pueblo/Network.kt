@@ -41,6 +41,8 @@ class WebTransport(private val context: Context, saved: String = "") : Transport
             connection.connectTimeout = 15_000
             connection.readTimeout = 25_000
             connection.instanceFollowRedirects = false
+            // Cada petición usa una conexión nueva: las anteriores quedan inservibles al cerrar sesión
+            connection.setRequestProperty("Connection", "close")
             val cookies = jar.cookieStore.cookies.joinToString("; ") { "${it.name}=${it.value}" }
             if (cookies.isNotEmpty()) connection.setRequestProperty("Cookie", cookies)
             if (form != null) {

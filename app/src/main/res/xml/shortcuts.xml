@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="saldo" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_saldo" android:shortcutLongLabel="@string/l_saldo">
+        <intent android:action="cu.telefonia.pueblo.SALDO" android:targetPackage="cu.telefonia.pueblo" android:targetClass="cu.telefonia.pueblo.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="transferir" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_transferir" android:shortcutLongLabel="@string/l_transferir">
+        <intent android:action="cu.telefonia.pueblo.TRANSFERIR" android:targetPackage="cu.telefonia.pueblo" android:targetClass="cu.telefonia.pueblo.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="nauta" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_nauta" android:shortcutLongLabel="@string/l_nauta">
+        <intent android:action="cu.telefonia.pueblo.NAUTA" android:targetPackage="cu.telefonia.pueblo" android:targetClass="cu.telefonia.pueblo.MainActivity" />
+    </shortcut>
+</shortcuts>
