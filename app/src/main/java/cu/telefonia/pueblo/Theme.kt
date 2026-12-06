@@ -28,6 +28,8 @@ val palettes = listOf(
         ink = Color(0xFF111A2E), soft = Color(0xFF4B5873), light = true)
 )
 
+const val DEFAULT_LABEL = 1.3f
+
 object Settings {
     var theme by mutableStateOf(0)
         private set
@@ -35,10 +37,10 @@ object Settings {
         private set
     var floating by mutableStateOf(true)
         private set
-    // 1.0 = tamaño por defecto (la pantalla principal se ajusta sin deslizar)
+    // Iconos: 1.0 = la pantalla principal se ajusta sin deslizar. Letra: 130 % por defecto
     var iconScale by mutableStateOf(1f)
         private set
-    var labelScale by mutableStateOf(1f)
+    var labelScale by mutableStateOf(DEFAULT_LABEL)
         private set
 
     private fun prefs(context: Context) = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -49,7 +51,7 @@ object Settings {
         amoled = p.getBoolean("amoled", false)
         floating = p.getBoolean("flotante", true)
         iconScale = p.getFloat("iconos", 1f).coerceIn(0.7f, 1.4f)
-        labelScale = p.getFloat("letra", 1f).coerceIn(0.7f, 1.5f)
+        labelScale = p.getFloat("letra", DEFAULT_LABEL).coerceIn(0.7f, 1.5f)
     }
 
     fun chooseTheme(context: Context, value: Int) {

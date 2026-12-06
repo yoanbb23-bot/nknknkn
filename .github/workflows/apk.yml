@@ -29,7 +29,7 @@ jobs:
           curl -fsSL --retry 3 -o app/src/main/assets/firma.ttf $G/ofl/greatvibes/GreatVibes-Regular.ttf
           curl -fsSL --retry 3 -o app/src/main/assets/texto.ttf $G/ofl/marcellus/Marcellus-Regular.ttf
       - run: gradle :app:testReleaseUnitTest --no-daemon
-      - run: gradle assembleRelease --no-daemon
+      - run: gradle assembleRelease --no-daemon -Pbuild=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: CubMobile-apk

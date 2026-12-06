@@ -18,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -159,9 +160,10 @@ private fun App() {
             Crossfade(tab, Modifier.weight(1f), animationSpec = tween(350), label = "página") { page ->
                 pages.SaveableStateProvider(page) {
                     when (page) {
-                        0 -> Home(Modifier.fillMaxSize())
+                        0 -> Home(Modifier.fillMaxSize()) { licenseOpen = true }
                         1 -> NautaScreen(Modifier.fillMaxSize())
-                        2 -> SettingsScreen(Modifier.fillMaxSize()) { go(0) }
+                        2 -> ThemesScreen(Modifier.fillMaxSize()) { go(0) }
+                        4 -> SettingsScreen(Modifier.fillMaxSize()) { go(0) }
                         else -> AboutScreen(Modifier.fillMaxSize()) { go(0) }
                     }
                 }
@@ -172,6 +174,39 @@ private fun App() {
         }
         // Fuera de la columna: abrir el teclado para pegar la licencia no debe cerrar este diálogo
         if (licenseOpen && !License.state.licensed) LicenseDialog { licenseOpen = false }
+        if (License.thanks) ThanksPopup()
+    }
+}
+
+// Agradecimiento al activar: se cierra solo a los 2 segundos, con la X pequeña o tocando en cualquier parte
+@Composable
+private fun ThanksPopup() {
+    LaunchedEffect(Unit) {
+        delay(2000)
+        License.thanks = false
+    }
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { License.thanks = false },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.padding(32.dp).clip(shape).background(Card).border(1.dp, Mint, shape)) {
+            Column(
+                Modifier.padding(horizontal = 28.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("★", color = Sun, fontSize = 28.sp)
+                Text("¡Gracias por activar la aplicación!", color = Ink, fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(License.state.text, color = Mint, fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Soft.copy(alpha = 0.18f)).clickable { License.thanks = false },
+                contentAlignment = Alignment.Center
+            ) { Text("✕", color = Soft, fontSize = 11.sp) }
+        }
     }
 }
 
@@ -179,8 +214,9 @@ private fun App() {
 private fun keyboardOpen() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 @Composable
-private fun Home(modifier: Modifier) {
-    val typing = keyboardOpen()
+private fun Home(modifier: Modifier, onNeedLicense: () -> Unit) {
+    var pad by rememberSaveable { mutableStateOf(false) }
+    var routerOpen by rememberSaveable { mutableStateOf(false) }
     var plans by rememberSaveable { mutableStateOf(false) }
     var waiting by rememberSaveable { mutableStateOf(false) }
     var networkInfo by rememberSaveable { mutableStateOf(false) }
@@ -265,6 +301,7 @@ private fun Home(modifier: Modifier) {
     }
     if (networkInfo) NetworkDialog { networkInfo = false }
     if (wifiScan) WifiScanDialog { wifiScan = false }
+    if (routerOpen) RouterDialog { routerOpen = false }
 
     asking?.let { code ->
         AlertDialog(
@@ -283,15 +320,31 @@ private fun Home(modifier: Modifier) {
         )
     }
 
+    val isCode = number.startsWith("*") || number.startsWith("#")
+    fun paste() {
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        number = text.filter { it in "0123456789*#+" }.take(20)
+    }
+
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Título y marcador arriba; los códigos se reparten el alto libre sin necesidad de deslizar
-        if (!typing) ElegantHeader(compact = true)
-        NumberField(number) { number = it.take(20) }
+        // Título y marcador arriba; los códigos (o el teclado propio) se reparten el alto libre sin deslizar
+        ElegantHeader(compact = true)
+        NumberField(number, pad, onToggle = { pad = !pad }, onErase = { number = number.dropLast(1) }, onClear = { number = "" })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
-            CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
+            if (isCode) CallButton("Marcar código", Mint, number.length > 1, Modifier.weight(1f)) { execute(number) }
+            else CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
+            CallButton("Llamar oculto", Sun, clean.isNotEmpty() && !isCode, Modifier.weight(1f)) { execute("#31#$clean") }
         }
-        if (!typing) {
+        if (pad) {
+            DialPad(
+                Modifier.weight(1f).fillMaxWidth(),
+                onKey = { if (number.length < 20) number += it },
+                onErase = { number = number.dropLast(1) },
+                onPaste = { paste() },
+                onDone = { pad = false }
+            )
+        } else {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val box = this
                 val gap = 4.dp
@@ -310,13 +363,15 @@ private fun Home(modifier: Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                         ) {
                             row.forEachIndexed { column, item ->
-                                CodeTile(item, line * 3 + column, entrance(line + column).width(width).fillMaxHeight()) {
+                                val locked = needsLicense(item.code) && !License.unlocked
+                                CodeTile(item, line * 3 + column, locked, entrance(line + column).width(width).fillMaxHeight()) {
                                     focus.clearFocus()
-                                    when (item.code) {
+                                    if (locked) onNeedLicense() else when (item.code) {
                                         "*133#" -> plans = true
                                         WAITING -> waiting = true
                                         NETWORK_INFO -> networkInfo = true
                                         WIFI_SCAN -> wifiScan = true
+                                        ROUTER -> routerOpen = true
                                         else -> execute(item.code)
                                     }
                                 }
@@ -326,30 +381,30 @@ private fun Home(modifier: Modifier) {
                 }
             }
             ContactCard(compact = true)
-        } else Spacer(Modifier.weight(1f))
+        }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun NumberField(value: String, onChange: (String) -> Unit) {
+private fun NumberField(value: String, open: Boolean, onToggle: () -> Unit, onErase: () -> Unit, onClear: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    BasicTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-        textStyle = TextStyle(color = Ink, fontSize = 17.sp),
-        cursorBrush = SolidColor(Mint),
-        modifier = Modifier.fillMaxWidth(),
-        decorationBox = { field ->
-            Box(
-                Modifier.fillMaxWidth().height(40.dp).clip(shape).background(Card)
-                    .border(1.dp, Mint.copy(alpha = 0.6f), shape).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (value.isEmpty()) Text("Número de teléfono", color = Soft, fontSize = 15.sp)
-                field()
-            }
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).clip(shape).background(Card)
+            .border(1.dp, Mint.copy(alpha = if (open) 1f else 0.6f), shape)
+            .clickable(onClick = onToggle).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text("Toque para marcar un número", color = Soft, fontSize = 15.sp)
+            else Text(value, color = Ink, fontSize = 17.sp, maxLines = 1)
         }
-    )
+        if (value.isNotEmpty()) Box(
+            Modifier.fillMaxHeight().width(46.dp)
+                .combinedClickable(onClick = onErase, onLongClick = onClear),
+            contentAlignment = Alignment.Center
+        ) { Text("⌫", color = Sun, fontSize = 18.sp) }
+    }
 }
 
 @Composable
@@ -372,7 +427,7 @@ private fun CallButton(
 }
 
 @Composable
-private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun CodeTile(item: Code, index: Int, locked: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val zoom by animateFloatAsState(if (pressed) 0.92f else 1f, label = "pulso")
@@ -381,7 +436,7 @@ private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> 
 
     BoxWithConstraints(
         modifier
-            .graphicsLayer { scaleX = zoom; scaleY = zoom }
+            .graphicsLayer { scaleX = zoom; scaleY = zoom; alpha = if (locked) 0.55f else 1f }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(item.color.copy(alpha = 0.20f), Card)))
             .border(1.dp, item.color.copy(alpha = if (pressed) 0.9f else 0.35f), shape)
@@ -398,7 +453,7 @@ private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> 
             if (badge >= 18.dp) AnimatedBadge(item.icon, item.color, index, badge)
             Text(item.title, color = Ink, fontSize = (11 * letter).sp, lineHeight = (12 * letter).sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle(item.code), color = Soft, fontSize = (10 * letter).sp,
+            Text(if (locked) "Con licencia" else subtitle(item.code), color = if (locked) Sun else Soft, fontSize = (10 * letter).sp,
                 lineHeight = (11 * letter).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

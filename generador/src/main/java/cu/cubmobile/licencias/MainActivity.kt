@@ -63,8 +63,13 @@ class MainActivity : Activity() {
         } else {
             text("Código del teléfono del usuario")
             val device = field("XXXX-XXXX-XXXX")
-            text("Duración")
-            val options = listOf("30 días" to 30L, "90 días" to 90L, "1 año" to 365L, "Permanente" to 0L)
+            text("Nivel y duración")
+            // Gratis: por seguirlo en redes, un mes. Ultimate: de pago
+            val options = listOf(
+                "Gratis (redes sociales) · 30 días" to 30L,
+                "Ultimate (de pago) · 1 año" to 365L,
+                "Ultimate (de pago) · permanente" to 0L
+            )
             val spinner = Spinner(this).apply {
                 adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options.map { it.first })
             }
@@ -74,9 +79,10 @@ class MainActivity : Activity() {
             button("Generar licencia") {
                 val code = Licencia.cleanDevice(device.text.toString())
                 if (code.length != 12) say("El código debe tener 12 caracteres") else {
-                    val days = options[spinner.selectedItemPosition].second
+                    val choice = spinner.selectedItemPosition
+                    val days = options[choice].second
                     val expiry = if (days == 0L) 0L else System.currentTimeMillis() / 86_400_000L + days
-                    license = Licencia.create(key, code, expiry)
+                    license = Licencia.create(key, code, expiry, ultimate = choice > 0)
                     output.text = license
                 }
             }

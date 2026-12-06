@@ -170,7 +170,7 @@ fun TopBar(tab: Int, onPage: (Int) -> Unit) {
                 contentAlignment = Alignment.Center
             ) { Text("☰", color = Sun, fontSize = 19.sp) }
             androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                listOf("Ajustes y temas" to 2, "Acerca de" to 3).forEach { (name, page) ->
+                listOf("Temas" to 2, "Ajustes" to 4, "Acerca de" to 3).forEach { (name, page) ->
                     androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPage(page) })
                 }
             }

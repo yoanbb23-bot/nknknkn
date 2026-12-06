@@ -6,6 +6,7 @@ data class Code(val title: String, val code: String, val icon: String, val color
 
 const val NETWORK_INFO = "red"
 const val WIFI_SCAN = "wifi"
+const val ROUTER = "router"
 const val WAITING = "espera"
 
 val cubaCodes get() = listOf(
@@ -22,8 +23,12 @@ val cubaCodes get() = listOf(
     Code("Buzón de voz", "*123", "parlante", Sky),
     Code("Espera y desvío", WAITING, "phone", Coral),
     Code("Escanear red", WIFI_SCAN, "wifi", Sky),
-    Code("Mi red", NETWORK_INFO, "antena", Sky)
+    Code("Mi red", NETWORK_INFO, "antena", Sky),
+    Code("Router", ROUTER, "router", Coral)
 )
+
+// Funciones que piden una licencia activa (gratis o Ultimate)
+fun needsLicense(code: String) = code == WIFI_SCAN || code == NETWORK_INFO || code == ROUTER
 
 val waitingShortcuts = listOf(
     "Activar llamada en espera" to "*43#",
@@ -35,6 +40,7 @@ fun subtitle(code: String) = when (code) {
     "*133#", WAITING -> "Ver opciones"
     NETWORK_INFO -> "Señal y torres"
     WIFI_SCAN -> "Quién está en mi Wi-Fi"
+    ROUTER -> "Gestionar router"
     else -> code
 }
 

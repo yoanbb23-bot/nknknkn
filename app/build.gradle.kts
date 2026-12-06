@@ -12,8 +12,10 @@ android {
         applicationId = "cu.telefonia.pueblo"
         minSdk = 21
         targetSdk = 35
-        versionCode = 8
-        versionName = "6.1"
+        // En GitHub el número de versión es el número de compilación: así la app sabe si hay una más nueva
+        val build = (project.findProperty("build") as String?)?.toIntOrNull() ?: 9
+        versionCode = build
+        versionName = "6.2"
     }
 
     signingConfigs {
