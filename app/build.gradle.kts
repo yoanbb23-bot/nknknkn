@@ -13,8 +13,8 @@ android {
         minSdk = 21
         targetSdk = 35
         // En GitHub el número de versión es el número de compilación: así la app sabe si hay una más nueva
-        val build = (project.findProperty("build") as String?)?.toIntOrNull() ?: 9
-        versionCode = build
+        val number = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 9
+        versionCode = number
         versionName = "6.2"
     }
 
