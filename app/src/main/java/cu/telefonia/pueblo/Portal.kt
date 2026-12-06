@@ -43,7 +43,9 @@ fun loginForm(html: String): Map<String, String>? {
 fun alertText(html: String): String? =
     Regex("""alert\(\s*(["'])(.+?)\1\s*\)""").findAll(html).lastOrNull()?.groupValues?.get(2)
 
-class Portal(private val transport: Transport, private val pause: (Long) -> Unit = { Thread.sleep(it) }) {
+class Portal(private val transport: Transport) {
+    var pause: (Long) -> Unit = { Thread.sleep(it) }
+
     // Sigue las redirecciones a mano y solo dentro del portal, para no enviar datos a otro sitio
     private fun request(url: String, form: String?): Pair<String, Response> {
         var address = url

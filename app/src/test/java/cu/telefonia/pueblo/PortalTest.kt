@@ -40,7 +40,9 @@ class PortalTest {
             Response(200, null, page),
             Response(200, null, "ATTRIBUTE_UUID=BEEF")
         )
-        val s = Portal({ _, _ -> queue.removeAt(0) }, pause = {}).login("a", "b")
+        val portal = Portal { _, _ -> queue.removeAt(0) }
+        portal.pause = {}
+        val s = portal.login("a", "b")
         assertEquals("BEEF", s.uuid)
     }
 
