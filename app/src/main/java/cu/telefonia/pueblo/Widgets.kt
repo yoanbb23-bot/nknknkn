@@ -24,7 +24,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -82,16 +84,16 @@ fun AnimatedBadge(name: String, color: Color, index: Int, size: Dp) {
         Canvas(Modifier.fillMaxSize()) {
             val p = phase()
             val radius = this.size.minDimension / 2f
-            drawCircle(color.copy(alpha = 0.18f), radius * 0.9f)
+            drawCircle(color.copy(alpha = 0.18f), radius * 0.96f)
             drawCircle(color.copy(alpha = 0.5f * (1f - p)), radius * (0.8f + 0.2f * p), style = Stroke(1.5.dp.toPx()))
         }
         LineIcon(
             name, color,
-            Modifier.size(size * 0.58f).graphicsLayer {
+            Modifier.size(size * 0.66f).graphicsLayer {
                 val wave = sin(phase() * 2f * PI.toFloat())
-                translationY = wave * 2.dp.toPx()
-                rotationZ = wave * 4f
-                scaleX = 1f + 0.05f * wave
+                translationY = wave * 2.5.dp.toPx()
+                rotationZ = wave * 5f
+                scaleX = 1f + 0.07f * wave
                 scaleY = scaleX
             }
         ) { (phase() / 0.3f).coerceAtMost(1f) }
@@ -198,32 +200,65 @@ private fun TabButton(text: String, icon: String, selected: Boolean, modifier: M
     }
 }
 
+private val aboutText = listOf(
+    "Soy un desarrollador independiente, diseñador y fotógrafo, apasionado por la tecnología y la creación de soluciones digitales que puedan aportar algo positivo a la sociedad.",
+    "He desarrollado Cub.Mobile como una iniciativa personal, con el propósito de facilitar, en la medida de lo posible, el acceso, la consulta y el uso de los servicios de telefonía para la población cubana.",
+    "Esta aplicación nace de la idea de poner la tecnología al servicio de las personas, ofreciendo una herramienta práctica, sencilla y accesible que ayude a los usuarios a gestionar y aprovechar mejor los recursos y servicios de telefonía disponibles.",
+    "Detrás de este proyecto hay esfuerzo, dedicación y el deseo de contribuir, desde mis conocimientos y posibilidades, a hacer un poco más fácil el día a día de los cubanos.",
+    "Gracias por utilizar Cub.Mobile y apoyar este proyecto independiente."
+)
+
+// Programas usados: solo el logo y el nombre, uno al lado del otro.
+// Si existe el archivo assets/logos/<archivo>.png se usa como logo; si no, se muestra una inicial elegante.
+private val usedPrograms = listOf(
+    "GitHub" to "github", "Android Studio" to "androidstudio", "GIMP" to "gimp", "Claude" to "claude"
+)
+
+@Composable
+private fun ProgramBadge(name: String, file: String, color: Color, modifier: Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val logo = remember(file) {
+        try {
+            context.assets.open("logos/$file.png").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+        } catch (e: Exception) {
+            null
+        }
+    }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Card).border(1.dp, color.copy(alpha = 0.55f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (logo != null) androidx.compose.foundation.Image(logo, name, Modifier.size(30.dp))
+            else Text(name.first().toString(), color = color, fontSize = 22.sp, fontWeight = FontWeight.Light,
+                fontFamily = FontFamily.Serif)
+        }
+        Text(name, color = Soft, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
-    val tools = listOf(
-        Triple("GitHub", "Guarda el código del proyecto y compila la APK de forma automática.", "codes"),
-        Triple("Android Studio", "Entorno oficial de Google para crear aplicaciones Android.", "phone"),
-        Triple("GIMP", "Editor libre de imágenes para el trabajo gráfico.", "gift"),
-        Triple("Claude", "Asistente de inteligencia artificial de Anthropic, usado para programar y diseñar.", "chat")
-    )
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("‹ Volver", color = Mint) }
-        ElegantHeader()
+        ElegantHeader(showSubtitle = false)
         Text(License.state.text, color = Mint, fontSize = 13.sp)
+        val card = RoundedCornerShape(22.dp)
+        Column(
+            Modifier.fillMaxWidth().clip(card).background(Card).border(1.dp, Mint.copy(alpha = 0.35f), card).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Acerca del desarrollador", color = Sun, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            aboutText.forEach { Text(it, color = Ink, fontSize = 13.sp, lineHeight = 19.sp) }
+            Text("Desarrollado con dedicación para Ustedes Totalmente Gratis.", color = Mint, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
+        }
         ContactCard()
-        Text("Programas usados en su desarrollo", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        tools.forEachIndexed { index, (name, detail, icon) ->
-            val shape = RoundedCornerShape(18.dp)
-            Row(
-                entrance(index + 2).fillMaxWidth().clip(shape).background(Card)
-                    .border(1.dp, Mint.copy(alpha = 0.35f), shape).padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LineIcon(icon, Sun, Modifier.size(34.dp))
-                Column(Modifier.padding(start = 14.dp)) {
-                    Text(name, color = Ink, fontWeight = FontWeight.Bold)
-                    Text(detail, color = Soft, fontSize = 12.sp)
-                }
+        Text("Creada con", color = Soft, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            val colors = listOf(Mint, Sun, Sky, Coral)
+            usedPrograms.forEachIndexed { index, (name, file) ->
+                ProgramBadge(name, file, colors[index % colors.size], entrance(index + 2).weight(1f))
             }
         }
         Spacer(Modifier.height(12.dp))

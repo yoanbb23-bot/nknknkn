@@ -119,8 +119,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var licenseOpen by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val typing = keyboardOpen()
+    LaunchedEffect(License.state.licensed) { if (License.state.licensed) licenseOpen = false }
     fun go(page: Int) {
         focus.clearFocus()
         tab = page
@@ -153,7 +155,7 @@ private fun App() {
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             if (!typing) TopBar(tab) { go(it) }
-            if (!typing && !License.state.licensed) LicenseTab()
+            if (!typing && !License.state.licensed) LicenseTab { licenseOpen = true }
             Crossfade(tab, Modifier.weight(1f), animationSpec = tween(350), label = "página") { page ->
                 pages.SaveableStateProvider(page) {
                     when (page) {
@@ -168,6 +170,8 @@ private fun App() {
         if (!typing) {
             SessionWindow()
         }
+        // Fuera de la columna: abrir el teclado para pegar la licencia no debe cerrar este diálogo
+        if (licenseOpen && !License.state.licensed) LicenseDialog { licenseOpen = false }
     }
 }
 
@@ -180,7 +184,7 @@ private fun Home(modifier: Modifier) {
     var plans by rememberSaveable { mutableStateOf(false) }
     var waiting by rememberSaveable { mutableStateOf(false) }
     var networkInfo by rememberSaveable { mutableStateOf(false) }
-    var networkMode by rememberSaveable { mutableStateOf(false) }
+    var wifiScan by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var number by rememberSaveable { mutableStateOf("") }
@@ -260,7 +264,7 @@ private fun Home(modifier: Modifier) {
         execute(it)
     }
     if (networkInfo) NetworkDialog { networkInfo = false }
-    if (networkMode) NetworkModeDialog(onClose = { networkMode = false }) { execute(it) }
+    if (wifiScan) WifiScanDialog { wifiScan = false }
 
     asking?.let { code ->
         AlertDialog(
@@ -279,35 +283,50 @@ private fun Home(modifier: Modifier) {
         )
     }
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Todo cabe en la pantalla: las filas de códigos se reparten el alto libre
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Título y marcador arriba; los códigos se reparten el alto libre sin necesidad de deslizar
+        if (!typing) ElegantHeader(compact = true)
+        NumberField(number) { number = it.take(20) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
+            CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
+        }
         if (!typing) {
-            ElegantHeader(compact = true)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                cubaCodes.chunked(3).forEachIndexed { line, row ->
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEachIndexed { column, item ->
-                            CodeTile(item, line * 3 + column, entrance(line + column).weight(1f).fillMaxHeight()) {
-                                focus.clearFocus()
-                                when (item.code) {
-                                    "*133#" -> plans = true
-                                    WAITING -> waiting = true
-                                    NETWORK_INFO -> networkInfo = true
-                                    NETWORK_MODE -> networkMode = true
-                                    else -> execute(item.code)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val box = this
+                val gap = 4.dp
+                val lines = cubaCodes.chunked(3)
+                val height = ((box.maxHeight - gap * (lines.size - 1)) / lines.size * 0.96f * Settings.iconScale)
+                    .coerceAtLeast(44.dp)
+                val width = (box.maxWidth - 12.dp) / 3 * 0.96f
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = box.maxHeight).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    lines.forEachIndexed { line, row ->
+                        // La última fila, si queda incompleta, se centra con el mismo tamaño de botón
+                        Row(
+                            Modifier.fillMaxWidth().height(height),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                        ) {
+                            row.forEachIndexed { column, item ->
+                                CodeTile(item, line * 3 + column, entrance(line + column).width(width).fillMaxHeight()) {
+                                    focus.clearFocus()
+                                    when (item.code) {
+                                        "*133#" -> plans = true
+                                        WAITING -> waiting = true
+                                        NETWORK_INFO -> networkInfo = true
+                                        WIFI_SCAN -> wifiScan = true
+                                        else -> execute(item.code)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            ContactCard(compact = true)
         } else Spacer(Modifier.weight(1f))
-        NumberField(number) { number = it.take(20) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CallButton("Llamar con *99", Mint, clean.isNotEmpty(), Modifier.weight(1f)) { execute("*99$clean") }
-            CallButton("Llamar oculto", Sun, clean.isNotEmpty(), Modifier.weight(1f)) { execute("#31#$clean") }
-        }
-        if (!typing) ContactCard(compact = true)
     }
 }
 
@@ -322,7 +341,7 @@ private fun NumberField(value: String, onChange: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         decorationBox = { field ->
             Box(
-                Modifier.fillMaxWidth().height(42.dp).clip(shape).background(Card)
+                Modifier.fillMaxWidth().height(40.dp).clip(shape).background(Card)
                     .border(1.dp, Mint.copy(alpha = 0.6f), shape).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -339,8 +358,8 @@ private fun CallButton(
     selected: Boolean = true, onClick: () -> Unit
 ) {
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp),
-        shape = RoundedCornerShape(20.dp),
+        onClick = onClick, enabled = enabled, modifier = modifier.height(38.dp),
+        shape = RoundedCornerShape(19.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) color else Card,
             contentColor = if (selected) OnAccent else Ink,
@@ -358,6 +377,7 @@ private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> 
     val pressed by source.collectIsPressedAsState()
     val zoom by animateFloatAsState(if (pressed) 0.92f else 1f, label = "pulso")
     val shape = RoundedCornerShape(18.dp)
+    val letter = Settings.labelScale
 
     BoxWithConstraints(
         modifier
@@ -368,18 +388,18 @@ private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> 
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 2.dp)
     ) {
-        // El icono toma el espacio que dejan los dos textos
-        val badge = (maxHeight - 25.dp).coerceIn(0.dp, 70.dp)
+        // El icono animado toma casi todo el espacio que dejan los dos textos
+        val badge = (maxHeight - 23.dp * letter - 3.dp).coerceIn(0.dp, 84.dp)
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             if (badge >= 18.dp) AnimatedBadge(item.icon, item.color, index, badge)
-            Text(item.title, color = Ink, fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle(item.code), color = Soft, fontSize = 11.sp,
-                lineHeight = 12.sp, maxLines = 1)
+            Text(item.title, color = Ink, fontSize = (11 * letter).sp, lineHeight = (12 * letter).sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle(item.code), color = Soft, fontSize = (10 * letter).sp,
+                lineHeight = (11 * letter).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

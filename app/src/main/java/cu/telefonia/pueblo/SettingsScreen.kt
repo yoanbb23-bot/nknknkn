@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(modifier: Modifier, onBack: () -> Unit) {
@@ -26,7 +27,8 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("‹ Volver", color = Mint) }
             Text("Ajustes", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Temas", color = Soft)
+
+        Section("Tema de color")
         palettes.forEachIndexed { index, item ->
             val shape = RoundedCornerShape(16.dp)
             Row(
@@ -43,9 +45,21 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit) {
                 Text(if (Settings.theme == index) "✓" else "", color = Mint, modifier = Modifier.padding(start = 8.dp).width(16.dp))
             }
         }
+
+        Section("Pantalla")
         Option("Modo oscuro AMOLED", "Fondo negro puro para ahorrar batería", Settings.amoled) {
             Settings.changeAmoled(context, it)
         }
+
+        Section("Iconos de la pantalla principal")
+        SizeSetting("Tamaño de los iconos", Settings.iconScale, 0.7f..1.4f) { Settings.changeIconScale(context, it) }
+        SizeSetting("Tamaño de la letra de los iconos", Settings.labelScale, 0.7f..1.5f) { Settings.changeLabelScale(context, it) }
+        TextButton(onClick = {
+            Settings.changeIconScale(context, 1f)
+            Settings.changeLabelScale(context, 1f)
+        }) { Text("Restablecer tamaños", color = Sun) }
+
+        Section("Nauta Hogar")
         Option("Ventana flotante de Nauta", "Tiempo conectado y restante mientras hay una sesión",
             Settings.floating && !Nauta.windowClosed) {
             Settings.changeFloating(context, it)
@@ -54,6 +68,23 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit) {
         if (!Overlay.allowed) TextButton(onClick = { Overlay.askPermission(context) }) {
             Text("Permitir que se vea sobre otras aplicaciones", color = Sun)
         }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(title, color = Sun, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+}
+
+@Composable
+private fun SizeSetting(title: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("${(value * 100).roundToInt()} %", color = Mint, fontWeight = FontWeight.Bold)
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = range)
     }
 }
 

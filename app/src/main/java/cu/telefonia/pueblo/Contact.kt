@@ -83,24 +83,29 @@ fun ContactCard(compact: Boolean = false) {
 
 // Pestaña flotante con su propio espacio: no tapa botones ni textos y desaparece al activar
 @Composable
-fun LicenseTab() {
-    var open by rememberSaveable { mutableStateOf(false) }
+fun LicenseTab(onOpen: () -> Unit) {
     val loop = rememberInfiniteTransition(label = "licencia")
     val bob by loop.animateFloat(0.97f, 1.02f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "latido")
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Box(
             Modifier.graphicsLayer { scaleX = bob; scaleY = bob }.height(26.dp)
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp, topEnd = 4.dp, bottomEnd = 4.dp))
-                .background(Brush.horizontalGradient(listOf(Sun, Mint))).clickable { open = true }
+                .background(Brush.horizontalGradient(listOf(Sun, Mint))).clickable(onClick = onOpen)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center
         ) { Text("★ Adquirir licencia GRATIS", color = OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
     }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
+}
+
+// El diálogo vive fuera de la pestaña: al abrir el teclado para pegar la licencia la pestaña se oculta,
+// pero el diálogo debe quedarse abierto
+@Composable
+fun LicenseDialog(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
         title = { Text("Adquirir licencia") },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(License.state.text, color = Soft); LicenseForm() } },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Cerrar") } }
+        confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } }
     )
 }
 
@@ -118,22 +123,32 @@ fun LicenseForm() {
     var code by rememberSaveable { mutableStateOf("") }
     var result by rememberSaveable { mutableStateOf("") }
     val device = remember { License.device(context) }
+    fun copy() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("codigo", device))
+        toast(context, "Código copiado")
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Código de su teléfono", color = Soft, fontSize = 12.sp)
-        Text(device, color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("codigo", device))
-                toast(context, "Código copiado")
-            })
-        Text("La licencia es gratis: sígame en mis redes y envíeme este código", color = Ink, fontSize = 13.sp,
+        Text("Adquiera su licencia gratis", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center)
-        Button(onClick = { openWhatsApp(context, "Hola, ya le sigo. Quiero mi licencia de Cub.Mobile. Mi código es: $device") },
-            modifier = Modifier.fillMaxWidth()) { Text("Pedir licencia por WhatsApp") }
+        Text("Sígame en mis redes sociales, Instagram y Facebook, y envíeme por WhatsApp una captura de pantalla " +
+            "que lo demuestre, junto con el código único generado para su teléfono. En cuanto lo reciba, le " +
+            "responderé con su clave de licencia: solo tendrá que copiarla, pegarla aquí y registrar la aplicación.",
+            color = Soft, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
+        Text("Código único de su teléfono", color = Soft, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(device, color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { copy() }, shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(34.dp)) {
+                Text("Copiar", fontSize = 13.sp)
+            }
+        }
+        Button(onClick = { openWhatsApp(context, "Hola, ya te sigo en mis redes y te mando la captura. Quiero mi licencia de Cub.Mobile. Mi código es: $device") },
+            modifier = Modifier.fillMaxWidth()) { Text("Enviar captura y código por WhatsApp") }
         OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Pegue aquí su licencia") },
             maxLines = 3, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
         Button(enabled = code.isNotBlank(), onClick = { result = License.activate(context, code) },
-            modifier = Modifier.fillMaxWidth()) { Text("Activar") }
+            modifier = Modifier.fillMaxWidth()) { Text("Registrar aplicación") }
         if (result.isNotEmpty()) Text(result, color = Sun, textAlign = TextAlign.Center)
     }
 }

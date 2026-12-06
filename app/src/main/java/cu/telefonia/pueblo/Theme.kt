@@ -35,6 +35,11 @@ object Settings {
         private set
     var floating by mutableStateOf(true)
         private set
+    // 1.0 = tamaño por defecto (la pantalla principal se ajusta sin deslizar)
+    var iconScale by mutableStateOf(1f)
+        private set
+    var labelScale by mutableStateOf(1f)
+        private set
 
     private fun prefs(context: Context) = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
@@ -43,6 +48,8 @@ object Settings {
         theme = p.getInt("tema", 0).coerceIn(0, palettes.lastIndex)
         amoled = p.getBoolean("amoled", false)
         floating = p.getBoolean("flotante", true)
+        iconScale = p.getFloat("iconos", 1f).coerceIn(0.7f, 1.4f)
+        labelScale = p.getFloat("letra", 1f).coerceIn(0.7f, 1.5f)
     }
 
     fun chooseTheme(context: Context, value: Int) {
@@ -53,6 +60,16 @@ object Settings {
     fun changeAmoled(context: Context, value: Boolean) {
         amoled = value
         prefs(context).edit().putBoolean("amoled", value).apply()
+    }
+
+    fun changeIconScale(context: Context, value: Float) {
+        iconScale = value.coerceIn(0.7f, 1.4f)
+        prefs(context).edit().putFloat("iconos", iconScale).apply()
+    }
+
+    fun changeLabelScale(context: Context, value: Float) {
+        labelScale = value.coerceIn(0.7f, 1.5f)
+        prefs(context).edit().putFloat("letra", labelScale).apply()
     }
 
     fun changeFloating(context: Context, value: Boolean) {

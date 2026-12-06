@@ -210,26 +210,3 @@ fun NetworkDialog(onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } }
     )
 }
-
-@Composable
-fun NetworkModeDialog(onClose: () -> Unit, onCode: (String) -> Unit) {
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Cambiar red") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Android solo permite cambiar entre 2G, 3G, 4G y 5G desde sus propios ajustes. " +
-                    "Abra la pantalla y elija “Tipo de red preferido”. Las opciones dependen de su teléfono.", color = Soft, fontSize = 13.sp)
-                Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                    open(context, Intent(Phone.ACTION_DATA_ROAMING_SETTINGS),
-                        Intent(Phone.ACTION_NETWORK_OPERATOR_SETTINGS), Intent(Phone.ACTION_WIRELESS_SETTINGS))
-                }) { Text("Abrir ajustes de red móvil") }
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { onClose(); onCode("*#*#4636#*#*") }) {
-                    Text("Menú avanzado (*#*#4636#*#*)")
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } }
-    )
-}

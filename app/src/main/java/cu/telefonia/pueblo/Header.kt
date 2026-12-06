@@ -94,14 +94,14 @@ private fun Title(face: Typeface, height: Dp) {
 }
 
 @Composable
-fun ElegantHeader(compact: Boolean = false) {
+fun ElegantHeader(compact: Boolean = false, showSubtitle: Boolean = true) {
     val f = fonts()
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(1100, delayMillis = 900, easing = FastOutSlowInEasing)) }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Title(f.script, if (compact) 40.dp else 60.dp)
-        Text(
+        Title(f.script, if (compact) 56.dp else 66.dp)
+        if (showSubtitle) Text(
             "Aplicación desarrollada para facilitar el uso de los servicios de telefonía del pueblo",
             color = Soft, fontSize = if (compact) 9.sp else 11.sp, lineHeight = if (compact) 11.sp else 14.sp, textAlign = TextAlign.Center,
             fontFamily = FontFamily(f.text),
