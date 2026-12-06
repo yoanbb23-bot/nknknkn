@@ -44,25 +44,28 @@ fun openWhatsApp(context: Context, message: String = "") {
 
 // Datos del desarrollador. Instagram y Facebook se enlazarán cuando existan las cuentas.
 @Composable
-fun ContactCard() {
+fun ContactCard(compact: Boolean = false) {
     val context = LocalContext.current
     val f = fonts()
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(if (compact) 16.dp else 22.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Sun.copy(alpha = 0.5f), shape).padding(14.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Sun.copy(alpha = 0.5f), shape).padding(if (compact) 6.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
     ) {
-        Text("Desarrollada por", color = Soft, fontSize = 12.sp, fontFamily = FontFamily(f.text))
-        Text("Yoan Jesús Blanco Betancourt", color = Sun, fontSize = 23.sp, fontFamily = FontFamily(f.signature),
+        Text("Desarrollada por", color = Soft, fontSize = if (compact) 9.sp else 12.sp,
+            lineHeight = if (compact) 11.sp else 16.sp, fontFamily = FontFamily(f.text))
+        Text("Yoan Jesús Blanco Betancourt", color = Sun, fontSize = if (compact) 17.sp else 23.sp,
+            lineHeight = if (compact) 20.sp else 28.sp, fontFamily = FontFamily(f.signature),
             textAlign = TextAlign.Center)
-        Text("Contacto: +53 52566561", color = Ink, fontSize = 13.sp)
+        Text("Contacto: +53 52566561", color = Ink,
+            fontSize = if (compact) 10.sp else 13.sp, lineHeight = if (compact) 12.sp else 18.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Social("WhatsApp", listOf(Color(0xFF1FA855), Color(0xFF12804A)), Modifier.weight(1f)) { openWhatsApp(context) }
-            Social("Instagram", listOf(Color(0xFF8134AF), Color(0xFFDD2A7B), Color(0xFFF58529)), Modifier.weight(1f)) {
+            Social("WhatsApp", compact, listOf(Color(0xFF1FA855), Color(0xFF12804A)), Modifier.weight(1f)) { openWhatsApp(context) }
+            Social("Instagram", compact, listOf(Color(0xFF8134AF), Color(0xFFDD2A7B), Color(0xFFF58529)), Modifier.weight(1f)) {
                 toast(context, "Instagram: disponible pronto")
             }
-            Social("Facebook", listOf(Color(0xFF1877F2), Color(0xFF0D5BC4)), Modifier.weight(1f)) {
+            Social("Facebook", compact, listOf(Color(0xFF1877F2), Color(0xFF0D5BC4)), Modifier.weight(1f)) {
                 toast(context, "Facebook: disponible pronto")
             }
         }
@@ -70,9 +73,9 @@ fun ContactCard() {
 }
 
 @Composable
-private fun Social(name: String, colors: List<Color>, modifier: Modifier, onClick: () -> Unit) {
+private fun Social(name: String, compact: Boolean, colors: List<Color>, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(colors)).clickable(onClick = onClick),
+        modifier.height(if (compact) 30.dp else 44.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(colors)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
 }

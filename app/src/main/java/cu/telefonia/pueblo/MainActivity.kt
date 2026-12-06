@@ -240,15 +240,12 @@ private fun Home(modifier: Modifier) {
         modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Cabecera, códigos y datos se deslizan; el marcador queda fijo abajo
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        // Todo cabe en la pantalla: las filas de códigos se reparten el alto libre
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!typing) {
-                ElegantHeader()
+                ElegantHeader(compact = true)
                 cubaCodes.chunked(3).forEachIndexed { line, row ->
-                    Row(Modifier.fillMaxWidth().height(122.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEachIndexed { column, item ->
                             CodeTile(item, line * 3 + column, entrance(line + column).weight(1f).fillMaxHeight()) {
                                 if (item.code == "*133#") {
@@ -259,7 +256,7 @@ private fun Home(modifier: Modifier) {
                         }
                     }
                 }
-                ContactCard()
+                ContactCard(compact = true)
             }
         }
         OutlinedTextField(
@@ -302,22 +299,29 @@ private fun CodeTile(item: Code, index: Int, modifier: Modifier, onClick: () -> 
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val zoom by animateFloatAsState(if (pressed) 0.92f else 1f, label = "pulso")
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
 
-    Column(
+    BoxWithConstraints(
         modifier
             .graphicsLayer { scaleX = zoom; scaleY = zoom }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(item.color.copy(alpha = 0.20f), Card)))
             .border(1.dp, item.color.copy(alpha = if (pressed) 0.9f else 0.35f), shape)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 4.dp, vertical = 2.dp)
     ) {
-        AnimatedBadge(item.icon, item.color, index, 70.dp)
-        Text(item.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (item.code == "*133#") "Ver opciones" else item.code, color = Soft, fontSize = 10.sp, maxLines = 1)
+        // El icono toma el espacio que dejan los dos textos
+        val badge = (maxHeight - 28.dp).coerceIn(0.dp, 70.dp)
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (badge >= 18.dp) AnimatedBadge(item.icon, item.color, index, badge)
+            Text(item.title, color = Ink, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (item.code == "*133#") "Ver opciones" else item.code, color = Soft, fontSize = 10.sp,
+                lineHeight = 12.sp, maxLines = 1)
+        }
     }
 }
